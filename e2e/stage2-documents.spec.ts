@@ -1,0 +1,75 @@
+import { expect, test } from '@playwright/test'
+import { openApp } from './helpers'
+
+// Stage 2 done-when: a hotel PDF, a flight QR and a map screenshot open and
+// are reachable from both the document list and their linked itinerary items.
+
+test('document hub lists all categories', async ({ page }) => {
+  await openApp(page, { now: '2026-08-05T10:00', path: '/documents' })
+  const docs = page.getByTestId('documents')
+  await expect(docs).toContainText('Hotels')
+  await expect(docs).toContainText('Maps')
+  await expect(docs).toContainText('Tickets & QR')
+  await expect(page.getByTestId('doc-row')).toHaveCount(3)
+})
+
+test('hotel PDF opens inline with links back to the itinerary', async ({
+  page,
+}) => {
+  await openApp(page, { now: '2026-08-05T10:00', path: '/documents' })
+  await page.getByTestId('doc-row').filter({ hasText: 'Riva Surya' }).click()
+  const frame = page.getByTestId('doc-frame')
+  await expect(frame).toBeVisible()
+  await expect(frame).toHaveAttribute(
+    'src',
+    'trip/documents/hotel-bangkok-confirmation.pdf',
+  )
+  // linked-day / linked-item jump chips
+  await page.getByRole('link', { name: /Check in at Riva Surya/ }).click()
+  await expect(page.getByTestId('item-detail')).toContainText('Riva Surya')
+})
+
+test('map screenshot renders as an image', async ({ page }) => {
+  await openApp(page, { now: '2026-08-05T10:00', path: '/documents/map-bkk-arrivals' })
+  const img = page.getByTestId('doc-image')
+  await expect(img).toBeVisible()
+  const loaded = await img.evaluate(
+    (el) => (el as HTMLImageElement).naturalWidth > 0,
+  )
+  expect(loaded).toBe(true)
+})
+
+test('QR ticket opens the full-screen viewer with brightness hint', async ({
+  page,
+}) => {
+  await openApp(page, { now: '2026-08-04T18:00', path: '/documents' })
+  await page.getByTestId('doc-row').filter({ hasText: 'Boarding QR' }).click()
+  const viewer = page.getByTestId('ticket-viewer')
+  await expect(viewer).toBeVisible()
+  await expect(viewer).toContainText('Turn screen brightness up')
+  const loaded = await viewer
+    .locator('img')
+    .evaluate((el) => (el as HTMLImageElement).naturalWidth > 0)
+  expect(loaded).toBe(true)
+  // tap anywhere closes
+  await viewer.click()
+  await expect(viewer).toHaveCount(0)
+})
+
+test('documents are reachable from their linked itinerary item', async ({
+  page,
+}) => {
+  await openApp(page, { now: '2026-08-04T12:00', path: '/item/flight-tlv-bkk' })
+  const detail = page.getByTestId('item-detail')
+  await expect(detail).toContainText('Boarding QR — LY081')
+  await expect(detail).toContainText('BKK airport — arrivals map')
+  await detail.getByRole('link', { name: /Boarding QR/ }).click()
+  await expect(page.getByTestId('ticket-viewer')).toBeVisible()
+})
+
+test('dashboard surfaces documents for today', async ({ page }) => {
+  await openApp(page, { now: '2026-08-05T09:00' })
+  const today = page.getByTestId('today-docs')
+  await expect(today).toContainText('Riva Surya')
+  await expect(today).toContainText('arrivals map')
+})

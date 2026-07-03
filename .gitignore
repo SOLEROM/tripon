@@ -1,0 +1,13 @@
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+app/public/trip/
+app/public/manifest-trip.json
+test-results/
+playwright-report/
+sync-server/*.db
+sync-server/*.db-journal
+*.log
+.DS_Store

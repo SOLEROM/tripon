@@ -1,0 +1,434 @@
+# TripOn data package — Thailand family trip 2026 (mock fixture)
+# Times are naive wall-clock: "what the ticket says" (decision #6).
+schemaVersion: 1
+
+trip:
+  id: thailand-family-2026
+  name: "Thailand Family 2026"
+  startDate: "2026-08-04"
+  endDate: "2026-08-13"
+  members:
+    - name: Yossi
+    - name: Michal
+    - name: Noa
+    - name: Itai
+
+days:
+  - date: "2026-08-04"
+    title: "Departure day — TLV to Bangkok"
+    blocks:
+      - title: Morning
+        items:
+          - type: activity
+            id: final-packing
+            title: "Final packing + house shutdown"
+            start: "10:00"
+            location: Home
+            description: "Suitcases closed, fridge emptied, water heater off."
+            familyNotes: "לוודא שלכל ילד יש תיק גב עם בקבוק מים ומשחק לטיסה"
+            tags: [packing]
+      - title: Evening
+        items:
+          - type: transfer
+            id: flight-tlv-bkk
+            title: "Flight LY081 Tel Aviv → Bangkok"
+            mode: flight
+            from: "Tel Aviv (TLV), Terminal 3"
+            to: "Bangkok (BKK), Suvarnabhumi"
+            departure: { time: "21:50", tz: Asia/Jerusalem }
+            arrival: { time: "12:30", date: "2026-08-05", tz: Asia/Bangkok }
+            requiredArrival: { time: "18:50" }
+            confirmation: LY-4F8Q2R
+            notes: "Night flight — kids sleep on board. Stroller checked at gate."
+            timeline:
+              - { label: "Leave home (taxi booked)", time: "17:30" }
+              - { label: "Bag drop closes", time: "20:50" }
+              - { label: "Boarding starts", time: "21:10" }
+
+  - date: "2026-08-05"
+    title: "Arrival in Bangkok"
+    blocks:
+      - title: Afternoon
+        items:
+          - type: transfer
+            id: taxi-bkk-hotel
+            title: "Airport taxi to hotel"
+            mode: taxi
+            from: "BKK Arrivals, Exit B taxi stand"
+            to: "Riva Surya Hotel, Phra Arthit Rd"
+            departure: { time: "13:30" }
+            arrival: { time: "14:30" }
+            notes: "Use the official taxi desk at the meeting point (see airport map)."
+          - type: activity
+            id: hotel-bkk-checkin
+            title: "Check in at Riva Surya Bangkok"
+            start: "15:00"
+            location: "Riva Surya Bangkok"
+            navUrl: "https://maps.google.com/?q=Riva+Surya+Bangkok"
+            description: "Family suite booked, river view. Confirmation in documents."
+      - title: Evening
+        items:
+          - type: activity
+            id: chao-phraya-boat
+            title: "Chao Phraya sunset boat ride"
+            start: "17:30"
+            end: "19:00"
+            location: "Phra Arthit pier"
+            navUrl: "https://maps.google.com/?q=Phra+Arthit+Pier"
+            cost: "~200 THB per person"
+            tags: [kids, nature]
+          - type: activity
+            id: street-food-banglamphu
+            title: "Street food dinner in Banglamphu"
+            start: "19:30"
+            location: "Rambuttri Alley"
+            familyNotes: "Noa: rice dishes only. Watch spice level for the kids."
+            tags: [food]
+
+  - date: "2026-08-06"
+    title: "Bangkok temples day"
+    blocks:
+      - title: Morning
+        items:
+          - type: activity
+            id: grand-palace
+            title: "Grand Palace + Emerald Buddha"
+            start: "08:30"
+            end: "11:30"
+            location: "Grand Palace, Bangkok"
+            navUrl: "https://maps.google.com/?q=Grand+Palace+Bangkok"
+            bookingRequired: false
+            cost: "500 THB adults, kids free"
+            openingHours: "08:30–15:30"
+            description: "Arrive at opening to beat the heat and the crowds."
+            familyNotes: "קוד לבוש: כתפיים וברכיים מכוסות — גם לילדים"
+            backupPlan: "If too hot/rainy: Museum of Siam (air-conditioned, kids love it)."
+            tags: [museum, kids]
+      - title: Afternoon
+        items:
+          - type: activity
+            id: wat-pho
+            title: "Wat Pho — Reclining Buddha"
+            start: "13:00"
+            end: "15:00"
+            location: "Wat Pho"
+            navUrl: "https://maps.google.com/?q=Wat+Pho+Bangkok"
+            cost: "300 THB"
+            tags: [museum]
+          - type: activity
+            id: icon-siam-dinner
+            title: "Dinner + light show at ICONSIAM"
+            start: "18:00"
+            location: "ICONSIAM mall"
+            navUrl: "https://maps.google.com/?q=ICONSIAM"
+            tags: [food, rest, rain-friendly]
+
+  - date: "2026-08-07"
+    title: "Fly to Chiang Mai"
+    blocks:
+      - title: Morning
+        items:
+          - type: transfer
+            id: flight-bkk-cnx
+            title: "Flight PG217 Bangkok → Chiang Mai"
+            mode: flight
+            from: "Bangkok (BKK)"
+            to: "Chiang Mai (CNX)"
+            departure: { time: "10:15" }
+            arrival: { time: "11:30" }
+            requiredArrival: { time: "08:45" }
+            confirmation: PG-9K3TT
+            timeline:
+              - { label: "Hotel checkout + taxi", time: "07:30" }
+      - title: Afternoon
+        items:
+          - type: activity
+            id: cnx-hotel-checkin
+            title: "Check in — Rachamankha area guesthouse"
+            start: "13:00"
+            location: "Chiang Mai old town"
+          - type: activity
+            id: old-town-walk
+            title: "Old town walk: Wat Chedi Luang + city gates"
+            start: "16:00"
+            location: "Chiang Mai old town"
+            navUrl: "https://maps.google.com/?q=Wat+Chedi+Luang"
+            tags: [walking]
+      - title: Evening
+        items:
+          - type: activity
+            id: night-bazaar
+            title: "Chiang Mai night bazaar"
+            start: "19:00"
+            location: "Chang Klan Road"
+            tags: [food, kids]
+
+  - date: "2026-08-08"
+    title: "Elephant sanctuary day"
+    blocks:
+      - title: All day
+        items:
+          - type: activity
+            id: elephant-sanctuary
+            title: "Elephant Nature Park — family day visit"
+            start: "07:45"
+            end: "17:00"
+            location: "Elephant Nature Park (pickup from hotel)"
+            bookingRequired: true
+            cost: "2500 THB adult / 1250 THB child"
+            description: "Ethical sanctuary — feeding and river walk, no riding."
+            familyNotes: "Long day: pack snacks, hats, change of clothes for both kids."
+            backupPlan: "Heavy rain: park runs covered program, bring ponchos."
+            tags: [kids, nature, driving]
+      - title: Evening
+        items:
+          - type: activity
+            id: khao-soi-dinner
+            title: "Khao soi dinner at Khao Soi Khun Yai"
+            start: "18:30"
+            location: "Khao Soi Khun Yai"
+            tags: [food]
+
+  - date: "2026-08-09"
+    title: "Doi Suthep + cooking class"
+    blocks:
+      - title: Morning
+        items:
+          - type: activity
+            id: doi-suthep
+            title: "Doi Suthep temple (songthaew up the mountain)"
+            start: "08:00"
+            end: "11:30"
+            location: "Wat Phra That Doi Suthep"
+            navUrl: "https://maps.google.com/?q=Doi+Suthep"
+            cost: "50 THB entry + songthaew"
+            backupPlan: "Fog/rain: Chiang Mai zoo & aquarium instead."
+            tags: [nature, driving]
+      - title: Afternoon
+        items:
+          - type: activity
+            id: cooking-class
+            title: "Family Thai cooking class"
+            start: "14:00"
+            end: "17:30"
+            location: "Thai Farm Cooking School"
+            bookingRequired: true
+            cost: "1500 THB per person"
+            familyNotes: "Kids cook their own pad thai — booked kid-friendly menu."
+            tags: [kids, food]
+
+  - date: "2026-08-10"
+    title: "Travel day — Chiang Mai to Koh Samui"
+    blocks:
+      - title: Morning
+        items:
+          - type: transfer
+            id: flight-cnx-urt
+            title: "Flight PG242 Chiang Mai → Surat Thani"
+            mode: flight
+            from: "Chiang Mai (CNX)"
+            to: "Surat Thani (URT)"
+            departure: { time: "09:40" }
+            arrival: { time: "11:40" }
+            requiredArrival: { time: "08:10" }
+            confirmation: PG-7XW21
+      - title: Afternoon
+        items:
+          - type: transfer
+            id: ferry-donsak-samui
+            title: "Seatran ferry Donsak → Koh Samui"
+            mode: ferry
+            from: "Donsak pier"
+            to: "Nathon pier, Koh Samui"
+            departure: { time: "14:00" }
+            arrival: { time: "15:30" }
+            requiredArrival: { time: "13:20" }
+            confirmation: ST-55201
+            notes: "Combined bus+ferry ticket. Kids stay seated on the car deck stairs."
+            timeline:
+              - { label: "Shuttle bus from URT airport", time: "12:00" }
+          - type: activity
+            id: samui-hotel-checkin
+            title: "Check in — beach resort Chaweng"
+            start: "16:30"
+            location: "Chaweng Beach, Koh Samui"
+
+  - date: "2026-08-11"
+    title: "Koh Samui beach day"
+    blocks:
+      - title: Morning
+        items:
+          - type: activity
+            id: chaweng-beach-morning
+            title: "Beach morning — Chaweng"
+            location: "Chaweng Beach"
+            description: "No schedule. Sandcastles and swimming."
+            tags: [rest, kids]
+      - title: Afternoon
+        items:
+          - type: activity
+            id: snorkeling-coral-cove
+            title: "Snorkeling at Coral Cove"
+            start: "14:00"
+            end: "16:30"
+            location: "Coral Cove"
+            navUrl: "https://maps.google.com/?q=Coral+Cove+Koh+Samui"
+            familyNotes: "Life vests for both kids — rental shack on the beach."
+            tags: [nature, kids]
+
+  - date: "2026-08-12"
+    title: "Ang Thong marine park"
+    blocks:
+      - title: All day
+        items:
+          - type: activity
+            id: ang-thong-tour
+            title: "Ang Thong National Marine Park boat tour"
+            start: "07:00"
+            end: "16:00"
+            location: "Pickup from hotel lobby"
+            bookingRequired: true
+            cost: "2200 THB adult / 1400 THB child"
+            description: "Kayaking + viewpoint hike. Lunch on board."
+            backupPlan: "Rough sea cancellation: Samui aquarium + Fisherman's Village."
+            tags: [nature, kids]
+      - title: Evening
+        items:
+          - type: activity
+            id: fishermans-village-dinner
+            title: "Dinner at Fisherman's Village, Bophut"
+            start: "18:30"
+            location: "Bophut, Koh Samui"
+            tags: [food]
+
+  - date: "2026-08-13"
+    title: "Journey home"
+    blocks:
+      - title: Morning
+        items:
+          - type: transfer
+            id: ferry-samui-donsak
+            title: "Seatran ferry Koh Samui → Donsak"
+            mode: ferry
+            from: "Nathon pier, Koh Samui"
+            to: "Donsak pier"
+            departure: { time: "09:00" }
+            arrival: { time: "10:30" }
+            requiredArrival: { time: "08:20" }
+            timeline:
+              - { label: "Hotel checkout", time: "07:30" }
+      - title: Afternoon
+        items:
+          - type: transfer
+            id: flight-urt-bkk
+            title: "Flight PG168 Surat Thani → Bangkok"
+            mode: flight
+            from: "Surat Thani (URT)"
+            to: "Bangkok (BKK)"
+            departure: { time: "13:40" }
+            arrival: { time: "15:00" }
+            requiredArrival: { time: "12:10" }
+            confirmation: PG-2NN80
+      - title: Evening
+        items:
+          - type: transfer
+            id: flight-bkk-tlv
+            title: "Flight LY082 Bangkok → Tel Aviv"
+            mode: flight
+            from: "Bangkok (BKK)"
+            to: "Tel Aviv (TLV)"
+            departure: { time: "20:35", tz: Asia/Bangkok }
+            arrival: { time: "04:05", date: "2026-08-14", tz: Asia/Jerusalem }
+            requiredArrival: { time: "17:35" }
+            confirmation: LY-4F8Q2R
+            notes: "Arrive home early morning on the 14th. Taxi pre-booked from TLV."
+            timeline:
+              - { label: "Leave for BKK airport", time: "16:30" }
+
+documents:
+  - id: hotel-bkk-confirmation
+    title: "Riva Surya Bangkok — booking confirmation"
+    category: hotels
+    file: documents/hotel-bangkok-confirmation.pdf
+    links:
+      days: ["2026-08-05"]
+      items: [hotel-bkk-checkin, taxi-bkk-hotel]
+  - id: ticket-flight-tlv-bkk
+    title: "Boarding QR — LY081 TLV→BKK"
+    category: tickets
+    file: tickets/flight-tlv-bkk-qr.png
+    isTicket: true
+    links:
+      days: ["2026-08-04"]
+      items: [flight-tlv-bkk]
+  - id: map-bkk-arrivals
+    title: "BKK airport — arrivals map (taxi desk)"
+    category: maps
+    file: maps/bkk-airport-arrivals-map.svg
+    links:
+      days: ["2026-08-05"]
+      items: [flight-tlv-bkk, taxi-bkk-hotel]
+
+checklist:
+  - id: check-passports
+    title: "Check passport validity (6+ months)"
+    phase: before
+    due: "2026-07-20"
+    owner: Yossi
+  - id: travel-insurance
+    title: "Buy family travel insurance"
+    phase: before
+    due: "2026-07-25"
+    owner: Michal
+    url: "https://www.example-insurance.com"
+  - id: book-elephant-park
+    title: "Reserve Elephant Nature Park family visit"
+    phase: before
+    due: "2026-07-15"
+    owner: Michal
+    itemId: elephant-sanctuary
+  - id: online-checkin-out
+    title: "Online check-in LY081"
+    description: "צ'ק-אין נפתח 24 שעות לפני הטיסה"
+    phase: before
+    due: "2026-08-03"
+    owner: Yossi
+    itemId: flight-tlv-bkk
+    documentId: ticket-flight-tlv-bkk
+  - id: install-app-phones
+    title: "Install trip app on all 4 phones"
+    phase: before
+    due: "2026-08-02"
+  - id: pack-medicine
+    title: "Pack medicine bag + kids fever syrup"
+    phase: before
+    due: "2026-08-03"
+    owner: Michal
+  - id: confirm-cooking-class
+    title: "Reconfirm cooking class pickup time"
+    phase: during
+    due: "2026-08-08"
+    itemId: cooking-class
+  - id: buy-ferry-snacks
+    title: "Buy snacks + water for ferry day"
+    phase: during
+    due: "2026-08-09"
+  - id: online-checkin-return
+    title: "Online check-in LY082 home"
+    phase: during
+    due: "2026-08-12"
+    owner: Yossi
+    itemId: flight-bkk-tlv
+  - id: charge-powerbanks
+    title: "Charge power banks before travel days"
+    phase: during
+
+links:
+  - title: "Israeli embassy in Bangkok"
+    url: "https://embassies.gov.il/bangkok"
+  - title: "Koh Samui weather forecast"
+    url: "https://www.windy.com/9.512/100.014"
+  - title: "Grab (taxi app) — download"
+    url: "https://www.grab.com/th/en/"
+  - title: "Seatran ferry timetable"
+    url: "https://www.seatranferry.com"
