@@ -21,3 +21,4 @@ ref/
 # The committed demo/template package lives at the repo root (demo1/).
 /data/*
 !/data/.gitkeep
+!/data/compilePrompt.md

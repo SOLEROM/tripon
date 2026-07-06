@@ -1,0 +1,229 @@
+# TripOn — trip-package preparation prompt
+
+You are an agent working inside the TripOn repository. Your job: take a folder of **raw,
+unstructured trip materials** that the trip admin dropped under `data/<trip-name>/` and turn it
+into a **valid TripOn trip package** that the app can compile and run on the next
+`./run.sh --trip <trip-name>`.
+
+The raw folder will look different every trip. It may contain a single planning PDF, a Google
+Drive dump of booking confirmations, spreadsheets, screenshots, e-mail exports, ticket QR codes,
+free-text notes — in any language (Hebrew is common). Assume nothing about its shape; discover it.
+
+Your deliverable is the folder itself, restructured into a package, plus a short report of what
+you did and what still needs a human decision.
+
+---
+
+## 0. Orient yourself first (read, don't skip)
+
+Before touching the data, read these in the repo — they are the ground truth, not this prompt:
+
+1. `CLAUDE.md` — project overview, the compile/run pipeline, hard constraints.
+2. `app/src/schema/trip.ts` — the **Zod schema is the contract**. Every field, format and
+   cross-reference rule you must satisfy is defined there (`tripSchema` and everything it uses).
+   If this prompt and the schema ever disagree, the schema wins.
+3. `demo1/trip.yaml` and `demo1/checklist.yaml` — a complete worked example of the target
+   format, including style, comments, Hebrew `familyNotes`, transfers with timelines, document
+   links. Use it as your template for tone and structure. **Do not edit demo1.**
+4. `tools/compile.ts` — what the compiler actually does (YAML parse → Zod validate → geocache
+   coord fill → asset existence check → `trip.json`). Its error messages are your feedback loop.
+
+Rules of engagement:
+
+- **Adapt the data to the schema, never the schema to the data.** Do not modify anything under
+  `app/`, `tools/`, or `demo1/`. Everything you produce lives inside `data/<trip-name>/`.
+- **Never invent facts.** A time, confirmation code, hotel name or price appears in the YAML only
+  if a source file supports it. Unknowns stay absent (most fields are optional) or become an open
+  question in your report — not a guess.
+- **Privacy:** `data/` is gitignored on purpose (personal documents). Never commit, upload, or
+  copy trip contents anywhere outside `data/<trip-name>/`.
+- **Preserve every original file.** You reorganize; you never delete source material.
+
+---
+
+## 1. Inventory and extract
+
+Walk the entire raw folder. For every file, determine what it is and pull the facts out of it:
+
+- **Planning documents** (often one master PDF/doc, frequently in Hebrew): the day-by-day
+  intent — dates, cities, hotels per stay, candidate activities, timing notes, app
+  recommendations, external links, per-city tips in prose. This is the skeleton of the itinerary.
+- **Booking confirmations** (flight reservations, hotel confirmations, tours, ferries,
+  car rental): the hard facts — exact dates and wall-clock times, flight numbers, confirmation /
+  PNR codes, traveler names, addresses, cancellation terms. Read each one; per-traveler copies of
+  the same flight usually share one PNR.
+- **Tickets / QR codes** (boarding passes, entry QRs — usually images or single-purpose PDFs).
+- **Spreadsheets** (budgets, packing lists): extract what maps to schema fields (`cost`,
+  checklist items). The app cannot display `.xlsx` — the data goes into the YAML; the original
+  stays as source material.
+- **Policies, insurance, visas, medical docs** — become documents in the package, often with a
+  matching `before`-phase checklist item.
+- **Links** found inside documents (Google Sheets, Google My Maps, official sites, timetables) —
+  candidates for the `links:` section. Only `http(s)` (or `waze`/`comgooglemaps`/`geo`) URLs are
+  allowed by the schema.
+
+Read PDFs page by page; don't stop at page 1 — planning docs often have per-city tips and maps in
+the back that belong in `description`/`backupPlan` fields or `links`.
+
+Keep working notes (in your scratchpad, not the package) mapping each extracted fact to its
+source file — you will cite sources as YAML comments later.
+
+### Reconcile conflicts
+
+Different sources will disagree (a plan written months ago vs. the ticket actually purchased).
+Precedence:
+
+1. **Official confirmations/tickets** win for times, dates, flight numbers, hotel names.
+2. **The admin's planning document** wins for intent: which activities, what order, family notes.
+3. Spreadsheets/notes fill gaps.
+
+When a conflict is real (e.g. the plan says a flight leaves at 12:25 but the reservation says
+11:35), use the confirmation's value and record the conflict in your report so the admin can
+verify.
+
+---
+
+## 2. Design the itinerary model
+
+Translate the extracted facts into the schema's shapes. The key mappings:
+
+- **Trip meta** (`trip:`): `id` is a lowercase slug — use the folder name (e.g. `thailand2026`).
+  It keys the on-device database, so it must stay stable across rebuilds. `startDate`/`endDate`
+  span the whole trip (ISO `YYYY-MM-DD`). `destination` is the country/region string (e.g.
+  "Thailand") — the build uses it to fetch the hero photo and center the map. `members` are the
+  travelers, from the booking names (first names are fine).
+- **Days** (`days:`): one entry per date, **sorted, unique, all within the trip range**. Gaps are
+  allowed but for a family trip every day should normally exist, even if it only says "beach
+  morning". Give each day a short human `title` ("Fly to Chiang Mai", "Pai waterfalls day").
+  Blocks group items ("Morning" / "Afternoon" / "Evening" or "All day").
+- **Transfers** (`type: transfer`) for anything that moves the family: flights, ferries, trains,
+  buses, taxis, rental-car legs, border crossings (see `transferModes` in the schema). Times are
+  **naive wall-clock — exactly what the ticket says**; never convert timezones. An optional `tz`
+  is an informational label only. An overnight arrival gets an explicit `date` on the arrival
+  leg. `requiredArrival` = when to be at the airport/pier (e.g. 3 h before an international
+  flight). `confirmation` = the PNR/booking code. `timeline:` milestones ("hotel checkout",
+  "leave for airport") power the app's time-to-leave display — add them wherever the plan or
+  common sense gives a leave-time.
+- **Activities** (`type: activity`) for everything else: sights, meals, check-ins, rest blocks.
+  `start`/`end` only when actually planned (unscheduled beach time is fine with no times).
+  Free-text `location` helps geocoding; `coords` only if a source provides them. `cost`,
+  `openingHours`, `bookingRequired`, `navUrl` (Google-Maps-style link) when known. The plan's
+  "if we have time / alternative" ideas map to `backupPlan`; parental instructions and kid
+  logistics map to `familyNotes` (keep the original language — the app renders content
+  `dir="auto"`, so Hebrew is fine). Uncertain plan entries (marked "?" in the source) belong in
+  `description`/`backupPlan` phrased as options, not as fake confirmed bookings.
+- **Item ids** are lowercase slugs, unique across the whole trip (`flight-tlv-bkk`,
+  `elephant-sanctuary`). Make them readable — documents and checklist items reference them.
+- **Documents** (`documents:`): one entry per file the family should be able to open on their
+  phones. Pick a `category` from the schema's list, and link each document to the relevant
+  `days` (dates) and `items` (ids) — that is what surfaces it in context in the app. Every
+  referenced id/date must exist or the compile fails. `isTicket: true` only for scannable
+  QR/barcode images (opens the full-screen ticket viewer); ordinary PDFs stay regular documents.
+  For N identical per-traveler reservation PDFs, include each one but name titles by traveler,
+  or include the one covering the whole party if there is a combined document.
+- **Checklist** (`checklist.yaml`, top-level `checklist:` section only — never also in
+  trip.yaml): seed it from the materials — online check-in per flight (opens 24 h before, `due`
+  the day before), reconfirm tour pickups, visa/insurance validity, passports, install-the-app,
+  packing for special days. `phase: before` or `during`, `due` dates, `owner` from members,
+  `itemId`/`documentId` links where relevant.
+- **Links** (`links:` in trip.yaml): the external URLs worth one tap mid-trip — embassy, weather,
+  timetables, the recommended apps' pages, the admin's Google Sheet/map. Title them clearly.
+
+Add YAML comments citing where facts came from (`# source: sources/…pdf p.3`) — the compiler
+preserves comments and the admin edits this file later.
+
+---
+
+## 3. Restructure the folder into a package
+
+Target layout inside `data/<trip-name>/`:
+
+```
+data/<trip-name>/
+  trip.yaml           # authored by you (schemaVersion: 1)
+  checklist.yaml      # authored by you
+  documents/          # curated copies of confirmations, policies, …
+  tickets/            # scannable QR/barcode images
+  images/             # (optional) own hero photo; else fetched at build
+  maps/               # (optional) map images worth shipping; basemap/ is generated
+  sources/            # ALL original raw files, moved here untouched
+  REPORT.md           # your handoff report (see §5)
+```
+
+- Move the raw material into `sources/` (keep original names/structure). The compiler only ships
+  files that `documents:` references plus `maps/basemap/` — unreferenced folders like `sources/`
+  are ignored by the build, so nothing personal ships by accident, but the originals stay next to
+  the package.
+- **Copy** (don't move) the files the family needs on-trip into `documents/` / `tickets/` /
+  `maps/` with clean, kebab-case ASCII names (`hotel-panviman-confirmation.pdf`,
+  `flight-tlv-bkk-vlad.pdf`). Referenced paths must sit under `documents/`, `images/`, `maps/`
+  or `tickets/` — the schema rejects anything else.
+- Only ship displayable formats: PDF and images. Spreadsheets stay in `sources/`; their content
+  lives on in the YAML (or export to PDF if the family truly needs the document itself).
+- If the package was seeded by copying `demo1/`, delete the inherited `maps/basemap/`,
+  `maps/geocache.json` and `images/hero.*` — they belong to the old destination and will be
+  regenerated. Never carry demo content (names, notes, documents) into a real trip.
+
+---
+
+## 4. Coordinates, map and hero photo
+
+- Put `coords: { lat, lng }` on an activity only when a source states them. Otherwise give a
+  good free-text `location` ("Wat Chedi Luang, Chiang Mai") and, **if you have network access**,
+  run `npm run fetch-map -- --trip=<trip-name> --geocode`, then open `maps/geocache.json` and
+  review every hit — geocoders confidently return wrong places; delete or correct bad entries
+  (a `null` value means "don't retry"). Flag unresolved locations in your report; the family can
+  also drop pins in-app later.
+- The basemap tiles and the destination hero photo are fetched automatically and idempotently by
+  the build (`ensureBasemap`/`ensureHero` inside `build-trip`). You don't create them — just make
+  sure `trip.destination` is set. Offline builds simply skip them and reuse whatever exists.
+- To force a specific hero photo, drop one at `images/hero.jpg` and set `heroImage:` (and
+  optionally `heroCredit:`) in `trip:` — an explicit value disables fetching.
+
+---
+
+## 5. Validate, iterate, hand off
+
+Your loop while authoring — compile without building the whole app:
+
+```bash
+npx tsx -e "import('./tools/compile.ts').then(m => { m.compileTripDir('data/<trip-name>'); console.log('compile OK') })"
+```
+
+Fix schema errors until it passes (they are precise: path + message). Common traps: times must be
+zero-padded 24 h `HH:MM`; dates `YYYY-MM-DD` and days sorted; every id a lowercase slug and
+unique; every document `file` must exist; every `links.items`/`links.days`/`itemId`/`documentId`
+reference must resolve; URLs must be http(s)/maps-scheme.
+
+Then the real checks:
+
+1. `./run.sh --trip <trip-name> --build-only` — full compile + PWA build into `dist/`
+   (first online run also fetches basemap + hero).
+2. If you can run a dev server: `./run.sh --trip <trip-name> --dev` and review with the frozen
+   demo clock, e.g. `?now=<startDate>T10:00` (and a mid-trip date) — check the dashboard shows
+   the right day, transfers show sane time-to-leave milestones, documents open, Hebrew text
+   renders correctly.
+
+Ingestion itself is nothing extra: once the package compiles, the next `./run.sh --trip
+<trip-name>` bakes it into the installable PWA, and already-installed phones auto-update via the
+service worker when they next open the app on the home network. Your job ends at "compiles
+cleanly and reviewed".
+
+Finish by writing `data/<trip-name>/REPORT.md`:
+
+- **Coverage:** every source file → where its facts landed (or "background only, left in
+  sources/").
+- **Conflicts found** and which value you used (source-precedence, §1).
+- **Open questions for the admin:** ambiguous plan entries, unbooked "?" items, unreadable files,
+  unresolved locations, missing info (e.g. no hotel confirmation found for nights X–Y).
+- **Suggested next steps:** bookings still to make (these should already be checklist items too).
+
+### Definition of done
+
+- [ ] `compileTripDir('data/<trip-name>')` passes with zero errors.
+- [ ] Every booking confirmation in the sources is reflected as a transfer/activity **and** a
+      linked document; confirmation codes captured.
+- [ ] Every trip day exists with at least a title and the known items in order.
+- [ ] Checklist seeded with dated before/during tasks (check-ins, reconfirmations, packing).
+- [ ] Originals intact under `sources/`; nothing outside `data/<trip-name>/` was modified.
+- [ ] `REPORT.md` written, conflicts and open questions listed.
