@@ -1,5 +1,8 @@
 import { Link, useParams } from 'react-router-dom'
+import { ItemLinks } from '../components/ItemLinks'
 import { NoteSection } from '../components/NoteSection'
+import { PlaceOnMap } from '../components/PlaceOnMap'
+import { ItemTaskSection } from '../components/TaskSection'
 import { MODE_ICONS } from '../lib/format'
 import { useNow } from '../lib/now'
 import { useTrip } from '../lib/TripContext'
@@ -13,6 +16,7 @@ import {
   legDisplay,
   naiveFromDate,
 } from '../logic/datetime'
+import { useAppState } from '../state/StateContext'
 import type { Activity, Day, LegTime, Transfer } from '../schema/trip'
 import { S } from '../strings'
 
@@ -167,6 +171,7 @@ function ActivityDetail({ item }: { item: Activity }) {
 /** Full detail page for an activity or transfer, with linked docs + notes. */
 export function ItemDetail() {
   const trip = useTrip()
+  const { canEditArea, places } = useAppState()
   const { id } = useParams<{ id: string }>()
   const found = id ? findItemDay(trip, id) : null
 
@@ -194,13 +199,29 @@ export function ItemDetail() {
         <ActivityDetail item={item} />
       )}
 
-      {item.navUrl && (
-        <div className="inline-actions">
+      <div className="inline-actions">
+        {item.navUrl && (
           <a className="btn" href={item.navUrl} target="_blank" rel="noopener noreferrer">
             🧭 {S.openNavigation}
           </a>
-        </div>
-      )}
+        )}
+        {/* jumps into the trip-config day editor with this item selected;
+            while locked it shows 🔒 and lands on the pattern gate first */}
+        <Link
+          className="btn secondary"
+          data-testid="item-edit"
+          to={`/trip-config/day/${encodeURIComponent(day.date)}?item=${encodeURIComponent(item.id)}`}
+        >
+          {canEditArea('plan') ? '✏️' : '🔒'} {S.itemEdit}
+        </Link>
+      </div>
+
+      {item.type === 'activity' &&
+        canEditArea('map') &&
+        !item.coords &&
+        !places.some((p) => p.activityId === item.id && !p.deleted) && (
+          <PlaceOnMap activityId={item.id} title={item.title} />
+        )}
 
       {docs.length > 0 && (
         <section className="section-gap">
@@ -227,6 +248,10 @@ export function ItemDetail() {
           </div>
         </section>
       )}
+
+      <ItemLinks itemId={item.id} />
+
+      <ItemTaskSection itemId={item.id} />
 
       <NoteSection target={{ kind: 'item', itemId: item.id }} />
     </div>

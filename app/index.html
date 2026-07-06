@@ -6,9 +6,23 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
-    <meta name="theme-color" content="#10141f" />
+    <meta name="theme-color" content="#f6efe3" />
+    <script>
+      // apply the saved theme before first paint so a dark device never
+      // flashes cream (key + colors mirror src/logic/theme.ts / tokens.css)
+      try {
+        if (localStorage.getItem('tripon-theme') === 'dark') {
+          document.documentElement.dataset.theme = 'dark'
+          document
+            .querySelector('meta[name="theme-color"]')
+            .setAttribute('content', '#201a13')
+        }
+      } catch (e) {
+        /* blocked storage → light default */
+      }
+    </script>
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="icons/icon-192.png" />
     <title>TripOn</title>

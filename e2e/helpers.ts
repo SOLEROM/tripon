@@ -3,10 +3,24 @@ import { expect, type Page } from '@playwright/test'
 export const RELAY_URL = 'http://localhost:8798'
 export const TRIP_ID = 'thailand-family-2026'
 
-/** Bottom-nav navigation (the dashboard's quick-action grid repeats the same
- *  link names, so clicks must be scoped to the nav landmark). */
+/** Bottom-nav navigation, scoped to the nav landmark so dashboard cards
+ *  linking to the same routes can never shadow it. */
 export function nav(page: Page, name: string) {
   return page.getByRole('navigation').getByRole('link', { name })
+}
+
+/** The itinerary opens in calendar mode — flip on the optional list view. */
+export async function showDayList(page: Page) {
+  await page.getByTestId('itinerary-view-toggle').click()
+  await expect(page.getByTestId('day-row').first()).toBeVisible()
+}
+
+/** The "Before the trip" checklist section is collapsed by default — expand
+ *  it before interacting with before-phase items. */
+export async function openBeforeTasks(page: Page) {
+  const section = page.getByTestId('phase-before')
+  await section.locator('summary').click()
+  await expect(section).toHaveJSProperty('open', true)
 }
 
 /** Local writes are async (IndexedDB): a change is only durably committed once

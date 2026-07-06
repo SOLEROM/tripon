@@ -5,6 +5,7 @@ schemaVersion: 1
 trip:
   id: thailand-family-2026
   name: "Thailand Family 2026"
+  destination: Thailand
   startDate: "2026-08-04"
   endDate: "2026-08-13"
   members:
@@ -64,6 +65,7 @@ days:
             title: "Check in at Riva Surya Bangkok"
             start: "15:00"
             location: "Riva Surya Bangkok"
+            coords: { lat: 13.7637, lng: 100.4930 }
             navUrl: "https://maps.google.com/?q=Riva+Surya+Bangkok"
             description: "Family suite booked, river view. Confirmation in documents."
       - title: Evening
@@ -74,6 +76,7 @@ days:
             start: "17:30"
             end: "19:00"
             location: "Phra Arthit pier"
+            coords: { lat: 13.7639, lng: 100.4904 }
             navUrl: "https://maps.google.com/?q=Phra+Arthit+Pier"
             cost: "~200 THB per person"
             tags: [kids, nature]
@@ -82,6 +85,7 @@ days:
             title: "Street food dinner in Banglamphu"
             start: "19:30"
             location: "Rambuttri Alley"
+            coords: { lat: 13.7605, lng: 100.4966 }
             familyNotes: "Noa: rice dishes only. Watch spice level for the kids."
             tags: [food]
 
@@ -96,6 +100,7 @@ days:
             start: "08:30"
             end: "11:30"
             location: "Grand Palace, Bangkok"
+            coords: { lat: 13.7500, lng: 100.4913 }
             navUrl: "https://maps.google.com/?q=Grand+Palace+Bangkok"
             bookingRequired: false
             cost: "500 THB adults, kids free"
@@ -112,6 +117,7 @@ days:
             start: "13:00"
             end: "15:00"
             location: "Wat Pho"
+            coords: { lat: 13.7466, lng: 100.4927 }
             navUrl: "https://maps.google.com/?q=Wat+Pho+Bangkok"
             cost: "300 THB"
             tags: [museum]
@@ -120,6 +126,7 @@ days:
             title: "Dinner + light show at ICONSIAM"
             start: "18:00"
             location: "ICONSIAM mall"
+            coords: { lat: 13.7262, lng: 100.5100 }
             navUrl: "https://maps.google.com/?q=ICONSIAM"
             tags: [food, rest, rain-friendly]
 
@@ -147,11 +154,13 @@ days:
             title: "Check in — Rachamankha area guesthouse"
             start: "13:00"
             location: "Chiang Mai old town"
+            coords: { lat: 18.7885, lng: 98.9853 }
           - type: activity
             id: old-town-walk
             title: "Old town walk: Wat Chedi Luang + city gates"
             start: "16:00"
             location: "Chiang Mai old town"
+            coords: { lat: 18.7869, lng: 98.9865 }
             navUrl: "https://maps.google.com/?q=Wat+Chedi+Luang"
             tags: [walking]
       - title: Evening
@@ -161,6 +170,7 @@ days:
             title: "Chiang Mai night bazaar"
             start: "19:00"
             location: "Chang Klan Road"
+            coords: { lat: 18.7850, lng: 98.9986 }
             tags: [food, kids]
 
   - date: "2026-08-08"
@@ -174,6 +184,7 @@ days:
             start: "07:45"
             end: "17:00"
             location: "Elephant Nature Park (pickup from hotel)"
+            coords: { lat: 19.2110, lng: 98.8578 }
             bookingRequired: true
             cost: "2500 THB adult / 1250 THB child"
             description: "Ethical sanctuary — feeding and river walk, no riding."
@@ -187,6 +198,7 @@ days:
             title: "Khao soi dinner at Khao Soi Khun Yai"
             start: "18:30"
             location: "Khao Soi Khun Yai"
+            coords: { lat: 18.7953, lng: 98.9829 }
             tags: [food]
 
   - date: "2026-08-09"
@@ -200,6 +212,7 @@ days:
             start: "08:00"
             end: "11:30"
             location: "Wat Phra That Doi Suthep"
+            coords: { lat: 18.8048, lng: 98.9217 }
             navUrl: "https://maps.google.com/?q=Doi+Suthep"
             cost: "50 THB entry + songthaew"
             backupPlan: "Fog/rain: Chiang Mai zoo & aquarium instead."
@@ -212,6 +225,7 @@ days:
             start: "14:00"
             end: "17:30"
             location: "Thai Farm Cooking School"
+            coords: { lat: 18.8721, lng: 99.0435 }
             bookingRequired: true
             cost: "1500 THB per person"
             familyNotes: "Kids cook their own pad thai — booked kid-friendly menu."
@@ -252,6 +266,7 @@ days:
             title: "Check in — beach resort Chaweng"
             start: "16:30"
             location: "Chaweng Beach, Koh Samui"
+            coords: { lat: 9.5357, lng: 100.0629 }
 
   - date: "2026-08-11"
     title: "Koh Samui beach day"
@@ -262,6 +277,7 @@ days:
             id: chaweng-beach-morning
             title: "Beach morning — Chaweng"
             location: "Chaweng Beach"
+            coords: { lat: 9.5330, lng: 100.0621 }
             description: "No schedule. Sandcastles and swimming."
             tags: [rest, kids]
       - title: Afternoon
@@ -272,6 +288,7 @@ days:
             start: "14:00"
             end: "16:30"
             location: "Coral Cove"
+            coords: { lat: 9.5064, lng: 100.0577 }
             navUrl: "https://maps.google.com/?q=Coral+Cove+Koh+Samui"
             familyNotes: "Life vests for both kids — rental shack on the beach."
             tags: [nature, kids]
@@ -299,6 +316,7 @@ days:
             title: "Dinner at Fisherman's Village, Bophut"
             start: "18:30"
             location: "Bophut, Koh Samui"
+            coords: { lat: 9.5670, lng: 100.0533 }
             tags: [food]
 
   - date: "2026-08-13"
@@ -368,60 +386,6 @@ documents:
     links:
       days: ["2026-08-05"]
       items: [flight-tlv-bkk, taxi-bkk-hotel]
-
-checklist:
-  - id: check-passports
-    title: "Check passport validity (6+ months)"
-    phase: before
-    due: "2026-07-20"
-    owner: Yossi
-  - id: travel-insurance
-    title: "Buy family travel insurance"
-    phase: before
-    due: "2026-07-25"
-    owner: Michal
-    url: "https://www.example-insurance.com"
-  - id: book-elephant-park
-    title: "Reserve Elephant Nature Park family visit"
-    phase: before
-    due: "2026-07-15"
-    owner: Michal
-    itemId: elephant-sanctuary
-  - id: online-checkin-out
-    title: "Online check-in LY081"
-    description: "צ'ק-אין נפתח 24 שעות לפני הטיסה"
-    phase: before
-    due: "2026-08-03"
-    owner: Yossi
-    itemId: flight-tlv-bkk
-    documentId: ticket-flight-tlv-bkk
-  - id: install-app-phones
-    title: "Install trip app on all 4 phones"
-    phase: before
-    due: "2026-08-02"
-  - id: pack-medicine
-    title: "Pack medicine bag + kids fever syrup"
-    phase: before
-    due: "2026-08-03"
-    owner: Michal
-  - id: confirm-cooking-class
-    title: "Reconfirm cooking class pickup time"
-    phase: during
-    due: "2026-08-08"
-    itemId: cooking-class
-  - id: buy-ferry-snacks
-    title: "Buy snacks + water for ferry day"
-    phase: during
-    due: "2026-08-09"
-  - id: online-checkin-return
-    title: "Online check-in LY082 home"
-    phase: during
-    due: "2026-08-12"
-    owner: Yossi
-    itemId: flight-bkk-tlv
-  - id: charge-powerbanks
-    title: "Charge power banks before travel days"
-    phase: during
 
 links:
   - title: "Israeli embassy in Bangkok"

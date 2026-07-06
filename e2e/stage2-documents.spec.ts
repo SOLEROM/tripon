@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { openApp } from './helpers'
+import { openApp, RELAY_URL } from './helpers'
 
 // Stage 2 done-when: a hotel PDF, a flight QR and a map screenshot open and
 // are reachable from both the document list and their linked itinerary items.
@@ -72,4 +74,34 @@ test('dashboard surfaces documents for today', async ({ page }) => {
   const today = page.getByTestId('today-docs')
   await expect(today).toContainText('Riva Surya')
   await expect(today).toContainText('arrivals map')
+})
+
+test('uploading from the docs view saves into the package documents folder and shows its path', async ({
+  page,
+}) => {
+  // point the app at the real e2e relay (default openApp relay is a dead port)
+  await openApp(page, { now: '2026-08-05T10:00', path: '/documents', relay: RELAY_URL })
+  const upload = page.getByTestId('doc-upload')
+
+  // the saved-folder path is shown so the family knows where files land
+  const folder = resolve('.e2e-relay-pkg/documents')
+  await expect(upload.getByTestId('doc-upload-folder')).toHaveText(folder)
+
+  await upload.getByTestId('doc-upload-input').setInputFiles({
+    name: 'הזמנה חדשה.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from('%PDF-1.4 e2e upload'),
+  })
+  await expect(upload.getByTestId('doc-upload-done')).toHaveText('File uploaded.')
+  expect(readFileSync(join(folder, 'הזמנה חדשה.pdf'), 'utf8')).toBe('%PDF-1.4 e2e upload')
+
+  // same name again → saved under a -2 suffix, nothing overwritten
+  await upload.getByTestId('doc-upload-input').setInputFiles({
+    name: 'הזמנה חדשה.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from('%PDF-1.4 second copy'),
+  })
+  await expect(upload.getByTestId('doc-upload-done')).toHaveText('File uploaded.')
+  expect(readFileSync(join(folder, 'הזמנה חדשה-2.pdf'), 'utf8')).toBe('%PDF-1.4 second copy')
+  expect(readFileSync(join(folder, 'הזמנה חדשה.pdf'), 'utf8')).toBe('%PDF-1.4 e2e upload')
 })

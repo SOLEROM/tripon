@@ -1,3 +1,6 @@
+import type { PanelId, PanelPlacement } from './logic/navPrefs'
+import type { EditArea } from './schema/trip'
+
 /**
  * All UI strings live here (decision #7): English UI now, single file to swap
  * for Hebrew/RTL in stage 6+. Trip *content* is free-form and rendered with
@@ -8,12 +11,27 @@ export const S = {
   loading: 'Loading trip…',
   loadError: 'Could not load the trip data.',
   loadErrorHint: 'If you are the trip admin: check the compile output for schema errors.',
+  stateBootError: 'Could not open local storage on this device.',
 
-  navHome: 'Home',
-  navItinerary: 'Days',
-  navDocuments: 'Docs',
-  navChecklist: 'Tasks',
-  navLinks: 'Links',
+  panelName: {
+    home: 'Home',
+    itinerary: 'Days',
+    documents: 'Docs',
+    checklist: 'Tasks',
+    links: 'Links',
+    settings: 'Settings',
+    tripConfig: 'Trip config',
+  } as Record<PanelId, string>,
+
+  // side menu (the ⋮ drawer)
+  sideMenuOpen: 'Open menu',
+  sideMenuClose: 'Close menu',
+  sideMenuTitle: 'Panels',
+  sideMenuEmpty: 'All panels are in the bottom bar.',
+  themeDarkMode: 'Dark mode',
+  lockMenuLabel: 'Parental lock',
+  lockMenuLocked: 'Locked — tap to unlock',
+  lockMenuUnlocked: 'Unlocked — tap to lock',
 
   // dashboard
   dashTripStartsIn: (n: number) =>
@@ -32,11 +50,43 @@ export const S = {
     n === 1 ? '1 thing left to do' : `${n} things left to do`,
   dashChecklistDueToday: (n: number) => `${n} due by today`,
   dashChecklistAllDone: 'All tasks done',
-  dashQuickActions: 'Quick actions',
+  dashOfflineStrip:
+    'Everything here works in airplane mode — itinerary, documents and tickets are stored on this device.',
+
+  // destination map (dashboard card)
+  mapTitle: 'Trip map',
+  mapHint: 'Tap a marker to jump to that day.',
+  mapMarkerAria: (day: string, n: number) =>
+    n === 1 ? `Day ${day}: 1 activity` : `Day ${day}: ${n} activities`,
+  mapRemovePin: 'Remove pin',
+  mapUnplaced: (n: number) =>
+    n === 1
+      ? '1 activity is not on the map yet:'
+      : `${n} activities are not on the map yet:`,
+  mapPlace: 'Place',
+  mapPlacingHint: (title: string) => `Tap the map to place “${title}”`,
+  mapPlacingCancel: 'Cancel',
+  // "Location on map" section on an activity's item view
+  placeSectionTitle: 'Location on map',
+  placeNotOnMap: 'This activity is not on the trip map yet.',
+  placeOpen: 'Place on map',
+  mapOffMap: (n: number) =>
+    n === 1
+      ? '1 placed activity is outside this map — rebuild the trip to widen it.'
+      : `${n} placed activities are outside this map — rebuild the trip to widen it.`,
 
   // itinerary
   itineraryTitle: 'Day by day',
+  itineraryViewList: 'List',
+  itineraryViewCalendar: 'Calendar',
+  itineraryWeekdays: ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'],
+  itineraryPeekEmpty: 'Nothing scheduled this day.',
+  itineraryPeekMore: (n: number) => `+${n} more`,
+  itineraryPeekOpenLabel: (title: string) => `Open day: ${title}`,
   dayNotFound: 'No such day in this trip.',
+  dayNavDay: (n: number) => `Day ${n}`,
+  dayNavPrevLabel: 'Previous day',
+  dayNavNextLabel: 'Next day',
 
   // item detail
   itemNotFound: 'No such itinerary item.',
@@ -54,7 +104,13 @@ export const S = {
   activityFamilyNotes: 'Family notes',
   activityBackupPlan: 'Backup plan',
   openNavigation: 'Navigate',
+  itemEdit: 'Edit',
   linkedDocuments: 'Documents',
+  itemTasksTitle: 'Tasks',
+  itemLinksTitle: 'Links',
+  itemLinksChoose: 'Choose links',
+  itemLinksDone: 'Done',
+  itemLinksNone: 'No links in this trip yet — add some in the Links panel.',
 
   // documents
   documentsTitle: 'Documents',
@@ -76,6 +132,19 @@ export const S = {
   docNotFound: 'No such document.',
   ticketBrightnessHint: 'Turn screen brightness up before scanning',
   ticketTapToClose: 'Tap anywhere to close',
+  docUploadTitle: 'Add files',
+  docUploadButton: 'Upload files',
+  docUploadBusy: 'Uploading…',
+  docUploadDone: (n: number) =>
+    n === 1 ? 'File uploaded.' : `${n} files uploaded.`,
+  docUploadError: (name: string) => `Could not upload “${name}”.`,
+  docUploadFolder: 'Uploaded files are saved on the trip server in:',
+  docUploadExplain:
+    'Files land next to the bundled trip documents; they show up inside the app after the trip admin rebuilds.',
+  docUploadDisabled:
+    'The trip server has uploads switched off (it is not pointed at a trip package folder).',
+  docUploadUnreachable:
+    'The trip server is not reachable right now — uploads need it (usually home Wi-Fi).',
 
   // checklist
   checklistTitle: 'Checklist',
@@ -90,11 +159,41 @@ export const S = {
   checklistJumpToItem: 'Open itinerary item',
   checklistJumpToDoc: 'Open document',
   checklistOpenLink: 'Open link',
+  checklistAddPlaceholder: 'Add a task…',
+  checklistAdd: 'Add',
+  checklistRemove: 'Remove',
+  checklistAddedBy: (name: string) => `added by ${name}`,
+
+  // full new-task form (opened from the Tasks view)
+  taskNewTitle: 'New task',
+  taskNewWhat: 'What needs doing?',
+  taskNewPhase: 'When',
+  taskNewRelated: 'Related to',
+  taskNewGeneral: 'General — the whole trip',
+  taskNewDayOption: (n: number, date: string, title: string) =>
+    `Day ${n} · ${date} — ${title}`,
+  taskNewActivity: 'Activity',
+  taskNewWholeDay: 'The whole day',
+  taskNewDue: 'Due date (optional)',
+  taskNewOwner: 'For (optional)',
+  taskNewOwnerPlaceholder: 'Family member…',
+  taskNewSubmit: 'Add task',
+  taskNewCancel: 'Cancel',
 
   // links
   linksTitle: 'Important links',
   linksEmpty: 'No links in this trip package.',
   linksHint: 'External links need an internet connection.',
+  linksAddTitle: 'Add a link',
+  linksAddTitlePlaceholder: 'Title…',
+  linksAddUrlPlaceholder: 'https://…',
+  linksAdd: 'Add',
+  linksRemove: 'Remove',
+  linksAddedBy: (name: string) => `added by ${name}`,
+  linksAddLocked: 'Adding links is for parents.',
+  linksAddUnlock: 'Unlock parent mode',
+  linksInvalidUrl:
+    'That URL cannot be opened — links must be http(s) or a maps deep link.',
 
   // notes
   notesTitle: 'Notes',
@@ -105,6 +204,200 @@ export const S = {
   notesEdit: 'Edit',
   notesSave: 'Save',
   notesCancel: 'Cancel',
+
+  // settings
+  settingsTitle: 'Settings',
+  settingsDeviceSection: 'This device',
+  settingsAppTitle: 'App name',
+  settingsAppTitleHint:
+    'Shown in the header on this device. Leave empty to use the trip name.',
+  settingsAppTitleSaveError:
+    'Could not save the app name on this device — it will reset next launch.',
+  settingsSyncSection: 'Family sync',
+  settingsPanelsSection: 'Panels & menus',
+  settingsPanelsHint:
+    'Choose where each panel lives: the bottom bar, the ⋮ side menu, or both.',
+  settingsPanelsSaveError:
+    'Could not save the menu layout on this device — it will reset next launch.',
+  placement: {
+    bottom: 'Bottom',
+    side: 'Side',
+    both: 'Both',
+  } as Record<PanelPlacement, string>,
+  settingsSyncToken: 'Sync token (optional)',
+  settingsSyncTokenHint:
+    'Only needed when the relay requires a shared secret. Leave empty otherwise.',
+  settingsLockSection: 'Parental lock',
+  settingsAboutSection: 'About this app',
+  settingsAboutTrip: 'Trip package',
+  settingsAboutSchema: 'Config schema version',
+  settingsAboutDeviceId: 'Device ID',
+  settingsAboutSource: 'Active config',
+  settingsSourceBundled: 'Bundled with this build',
+  settingsSourceOverride: (when: string) => `Edited on this device (${when})`,
+
+  // trip config editor
+  configTitle: 'Trip config',
+  configExplain:
+    'This is the trip.yaml this app was compiled from. Edits apply on this device only — to make them permanent (and to add new files), copy your changes back into the trip package and rebuild.',
+  configOverrideBanner: (when: string) =>
+    `This device is running an edited config, saved ${when}. The bundled config from the build is kept untouched.`,
+  configOverrideInvalid:
+    'The config saved on this device is no longer valid (probably after an app update), so the bundled config is being used instead. Fix it below and apply again, or reset.',
+  configLoading: 'Loading config…',
+  configLoadError: 'Could not load the trip config source.',
+  configValid: (name: string, days: number, docs: number, tasks: number) =>
+    `Valid — “${name}”: ${days} days, ${docs} documents, ${tasks} checklist items.`,
+  configChecking: 'Checking…',
+  configIssues: (n: number) =>
+    n === 1 ? '1 problem to fix' : `${n} problems to fix`,
+  configIssueLine: (line: number) => `line ${line}`,
+  configApply: 'Apply on this device',
+  configApplying: 'Applying…',
+  configApplyNote: 'Applying restarts the app with the new config.',
+  configReset: 'Reset to bundled config',
+  configResetConfirm:
+    'Discard the edited config and go back to the bundled one?',
+  configLoadBundled: 'Load bundled copy into the editor',
+  configSaveError: 'Could not save the config on this device.',
+
+  // trip config form view
+  configModeForm: 'Form',
+  configModeYaml: 'YAML',
+  configModeHint: 'Both views edit the same config — switch any time.',
+  configFormSyntaxError:
+    'The YAML has a syntax error, so the form view can’t show it. Switch to YAML to fix it.',
+  configEditError: 'Could not apply this change — edit it in YAML mode instead.',
+  configNotAMap: 'The config root must be a YAML mapping — edit it in YAML mode.',
+  configComplexValue: 'This value has an unexpected shape — edit it in YAML mode.',
+  configSection: {
+    trip: 'Trip',
+    days: 'Days',
+    documents: 'Documents',
+    checklist: 'Checklist',
+    links: 'Links',
+  } as Record<string, string>,
+  configMembers: 'Family members',
+  configBlockFallback: (n: number) => `Block ${n}`,
+  configItemFallback: (n: number) => `Item ${n}`,
+  configDayCounts: (blocks: number, items: number) =>
+    `${blocks} ${blocks === 1 ? 'block' : 'blocks'} · ${items} ${items === 1 ? 'item' : 'items'}`,
+  configDayNode: 'Day details',
+  configBackToDays: 'All days',
+  configDayNotFound:
+    'This day is no longer in the config. Go back to the day list.',
+  configTreeIssue: 'Has a validation issue',
+  configAdd: (what: string) => `+ Add ${what}`,
+  configAddName: {
+    member: 'member',
+    day: 'day',
+    block: 'block',
+    activity: 'activity',
+    transfer: 'transfer',
+    milestone: 'milestone',
+    document: 'document',
+    task: 'task',
+    link: 'link',
+  } as Record<string, string>,
+  configDuplicate: 'Duplicate',
+  configRemove: 'Remove',
+  configField: {
+    id: 'ID',
+    name: 'Name',
+    startDate: 'Start date',
+    endDate: 'End date',
+    date: 'Date',
+    title: 'Title',
+    start: 'Starts at',
+    end: 'Ends at',
+    location: 'Location',
+    navUrl: 'Navigation link',
+    description: 'Description',
+    bookingRequired: 'Booking required',
+    cost: 'Cost',
+    openingHours: 'Opening hours',
+    familyNotes: 'Family notes',
+    backupPlan: 'Backup plan',
+    tags: 'Tags (comma-separated)',
+    mode: 'Mode',
+    from: 'From',
+    to: 'To',
+    confirmation: 'Confirmation code',
+    notes: 'Notes',
+    time: 'Time',
+    tz: 'Time zone label',
+    label: 'Label',
+    category: 'Category',
+    file: 'File (in trip package)',
+    isTicket: 'Opens as full-screen ticket',
+    'links.days': 'Show on days (dates, comma-separated)',
+    'links.items': 'Linked itinerary items (ids, comma-separated)',
+    phase: 'Phase',
+    due: 'Due date',
+    owner: 'Owner',
+    url: 'Link (URL)',
+    documentId: 'Linked document ID',
+    itemId: 'Linked itinerary item ID',
+  } as Record<string, string>,
+
+  // parental lock (child control for trip editing)
+  lockExplain:
+    'Locks trip editing — the Trip config panel and the edit buttons on day screens — behind a drawn pattern so the kids can’t change the trip. The first family member to define a pattern becomes the parent. What stays editable while locked is chosen under Editing permissions.',
+  lockNoneYet: 'No pattern is set on this trip yet.',
+  lockDrawNew: 'Draw a new pattern:',
+  lockDrawAgain: 'Draw the same pattern again to confirm:',
+  lockDotsHint: (n: number) =>
+    `Connect at least ${n} dots — drag across them or tap them in order.`,
+  lockMismatch: 'The two patterns didn’t match — start again.',
+  lockActive: 'A pattern lock is set on this trip — editing is locked on this device.',
+  lockVerifyToManage: 'Draw the pattern to unlock editing for this app session.',
+  lockUnlockedStatus:
+    'Parent mode is unlocked on this device — trip editing is enabled until you lock it again or restart the app.',
+  lockRelock: 'Lock again',
+  lockWrong: 'Wrong pattern — try again.',
+  lockChange: 'Set a new pattern',
+  lockRemove: 'Remove the lock',
+  lockRemoveConfirm:
+    'Remove the parental lock? Anyone will be able to edit the trip config again, on every family device.',
+  lockCancel: 'Cancel',
+  lockClear: 'Clear',
+  lockConfirm: 'Confirm',
+  lockUnlock: 'Unlock',
+  lockGateTitle: 'Trip editing is locked',
+  lockGateHint:
+    'Draw the parent pattern to unlock editing for this app session.',
+  lockChecking: 'Checking whether this trip has a parental lock…',
+  dayEdit: (n: number) => `Edit day ${n}`,
+  dayTasksTitle: 'Tasks for this day',
+  lockDevBypass:
+    'Dev server: the parental lock is bypassed here so the trip config stays editable. The installed app still enforces it.',
+  lockSyncNote:
+    'Only a fingerprint of the pattern is stored — on this device, on the family sync relay, and back into trip.yaml so the next build keeps it.',
+
+  // per-tab editing permissions (Settings → Editing permissions)
+  settingsPermissionsSection: 'Editing permissions',
+  permExplain:
+    'While the parental lock is on, these switches choose what family members can still edit without drawing the pattern. Parent mode always has full editing.',
+  permNoLock:
+    'No parental lock is set, so everything is editable on every device. Set a pattern under Parental lock to make these switches count.',
+  permLockedHint: 'Unlock parent mode to change these switches.',
+  permUnlockLink: 'Unlock parent mode',
+  permArea: {
+    plan: 'Trip plan & config',
+    checklist: 'Tasks',
+    documents: 'Documents',
+    links: 'Links',
+    map: 'Map pins',
+  } as Record<EditArea, string>,
+  permAreaHint: {
+    plan: 'The edit buttons on day screens and the Trip config panel.',
+    checklist: 'Adding and removing tasks. Ticking stays open to everyone.',
+    documents: 'Uploading files to the trip server.',
+    links: 'Adding and removing links in the Links panel.',
+    map: 'Placing and removing activity pins on the trip map.',
+  } as Record<EditArea, string>,
+  checklistAddLocked: 'Adding tasks is for parents.',
+  docUploadLocked: 'Uploading files is for parents.',
 
   // sync
   syncTitle: 'Sync',
@@ -120,6 +413,54 @@ export const S = {
   syncError: 'Sync failed — will retry when the relay is reachable.',
   syncExplain:
     'Sync shares checklist ticks and notes between family devices through the home relay. Everything keeps working offline; changes queue up until the relay is reachable.',
+
+  // hotel-mode sync (device-to-device, no relay)
+  settingsHotelSection: 'Hotel sync',
+  hotelExplain:
+    'No home server around? Sync phone-to-phone: one device becomes the sync hub, the others join it by scanning codes. Changes still reach the home relay from every phone later.',
+  hotelHotspotTip:
+    'Hotel Wi-Fi often blocks phone-to-phone traffic. If joining fails, turn on the hub phone’s personal hotspot and connect the other phones to it.',
+  hotelBecomeHub: 'Become sync hub',
+  hotelStopHub: 'Stop hub',
+  hotelJoinHub: 'Join a hub',
+  hotelLeave: 'Leave',
+  hotelHubShowQr: 'Next device: open Hotel sync → Join a hub, and scan this code.',
+  hotelHubScanAnswer: 'Scan their reply code',
+  hotelHubPreparing: 'Preparing pairing code…',
+  hotelPeers: 'Connected devices',
+  hotelPeerConnecting: 'connecting…',
+  hotelNoPeersYet: 'No devices connected yet.',
+  hotelJoinScanOffer: 'Scan the code shown on the hub phone.',
+  hotelJoinShowAnswer: 'Almost there — let the hub phone scan this reply code.',
+  hotelConnected: 'Connected to the hub — changes now flow both ways.',
+  hotelLost: 'Connection lost. Leave and re-join with a fresh code.',
+  hotelReceived: (n: number) =>
+    n === 1 ? '1 change received' : `${n} changes received`,
+  hotelErrorBadCode: 'That code didn’t work — make sure it’s a fresh TripOn pairing code.',
+  hotelErrorWrongTrip: 'That code belongs to a different trip.',
+  hotelErrorConnection:
+    'Could not connect. Try again — or use the hub phone’s hotspot, or the file transfer below.',
+  hotelFileTitle: 'Or pass changes as a file',
+  hotelFileExplain:
+    'Works with zero network: export a file, send it over AirDrop / Quick Share / any file app, and import it on the other phone. Pass one back to finish in both directions.',
+  hotelExport: 'Export changes',
+  hotelImport: 'Import changes',
+  hotelImported: (n: number) =>
+    n === 1 ? 'Merged 1 change ✓' : `Merged ${n} changes ✓`,
+  hotelImportNothing: 'Nothing new — already up to date ✓',
+  hotelImportFailed: (reason: string) => `Import failed: ${reason}`,
+  hotelImportWrongTrip: 'that file belongs to a different trip',
+  hotelChipHub: (n: number) => `Hub · ${n}`,
+  hotelChipJoined: 'Hub sync',
+
+  // QR pairing widgets
+  qrScanHint: 'Point the camera at the code',
+  qrCameraUnavailable: 'Camera unavailable — paste the code instead.',
+  qrPasteLabel: 'No camera? Paste the code:',
+  qrPastePlaceholder: 'TRIPON1:…',
+  qrPasteSubmit: 'Use code',
+  qrShowText: 'Show as text (to copy)',
+  qrCancel: 'Cancel',
 
   timeAgo: {
     justNow: 'just now',

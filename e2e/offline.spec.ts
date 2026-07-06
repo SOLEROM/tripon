@@ -19,9 +19,9 @@ test('app + trip data + documents survive airplane mode', async ({
   await expect(page.getByTestId('dashboard-hero')).toContainText('Day 3 of 10')
   await expect(page.getByTestId('next-activity')).toContainText('Wat Pho')
 
-  // itinerary still browsable
+  // itinerary still browsable (calendar is the default view)
   await nav(page, 'Days').click()
-  await expect(page.getByTestId('day-row')).toHaveCount(10)
+  await expect(page.getByTestId('cal-day')).toHaveCount(10)
 
   // precached map image renders offline
   await page.goto('/#/documents/map-bkk-arrivals')

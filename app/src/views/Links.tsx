@@ -1,21 +1,54 @@
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useTrip } from '../lib/TripContext'
+import {
+  extraLinks,
+  isSafeLinkUrl,
+  normalizeLinkUrl,
+} from '../logic/links'
+import { useAppState } from '../state/StateContext'
 import { S } from '../strings'
 
-/** Important links (stage 3): flat list, opens in the system browser. */
+/** Important links (stage 3): flat list, opens in the system browser.
+ *  Parents can add their own links; those sync like tasks and are written
+ *  back into the trip package by the relay. Once a parental lock is set,
+ *  adding (and removing) needs parent mode unless the lock's Links
+ *  permission opens it up (Settings → Editing permissions). */
 export function Links() {
   const trip = useTrip()
+  const { customLinks, removeLink, canEditArea } = useAppState()
+  const canEditLinks = canEditArea('links')
+  const extras = extraLinks(trip.links, customLinks)
+  const hasAny = trip.links.length > 0 || extras.length > 0
+
   return (
     <div data-testid="links">
       <h1>{S.linksTitle}</h1>
-      {trip.links.length === 0 ? (
-        <p className="muted">{S.linksEmpty}</p>
-      ) : (
-        <>
-          <div className="row-list">
-            {trip.links.map((link) => (
+      {!hasAny && <p className="muted">{S.linksEmpty}</p>}
+      {hasAny && (
+        <div className="row-list">
+          {trip.links.map((link) => (
+            <a
+              className="row"
+              key={link.id ?? link.url}
+              href={link.url}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <span className="row-time">🔗</span>
+              <span className="row-body">
+                <span className="row-title" dir="auto">
+                  {link.title}
+                </span>
+                <span className="row-sub">{link.url}</span>
+              </span>
+              <span className="chevron">↗</span>
+            </a>
+          ))}
+          {extras.map((link) => (
+            <div className="row" key={link.id} data-testid="custom-link-row">
               <a
-                className="row"
-                key={link.url}
+                className="link-row-main"
                 href={link.url}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -26,14 +59,88 @@ export function Links() {
                     {link.title}
                   </span>
                   <span className="row-sub">{link.url}</span>
+                  <span className="row-sub">{S.linksAddedBy(link.author)}</span>
                 </span>
-                <span className="chevron">↗</span>
               </a>
-            ))}
-          </div>
-          <p className="muted">{S.linksHint}</p>
-        </>
+              {canEditLinks && (
+                <button
+                  className="check-block-btn"
+                  data-testid={`remove-link-${link.id}`}
+                  onClick={() => removeLink(link.id)}
+                >
+                  {S.linksRemove}
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+      {hasAny && <p className="muted">{S.linksHint}</p>}
+      {canEditLinks ? (
+        <AddLinkForm />
+      ) : (
+        <p className="muted add-link-locked" data-testid="add-link-locked">
+          🔒 {S.linksAddLocked}{' '}
+          <Link to="/settings/lock">{S.linksAddUnlock}</Link>
+        </p>
       )}
     </div>
+  )
+}
+
+/** Title + URL inputs; a URL without a scheme is treated as https://. */
+function AddLinkForm() {
+  const { addLink } = useAppState()
+  const [title, setTitle] = useState('')
+  const [url, setUrl] = useState('')
+  const [invalid, setInvalid] = useState(false)
+
+  const submit = () => {
+    const normalized = normalizeLinkUrl(url)
+    if (!title.trim() || !normalized) return
+    if (!isSafeLinkUrl(normalized)) {
+      setInvalid(true)
+      return
+    }
+    addLink(title, normalized)
+    setTitle('')
+    setUrl('')
+    setInvalid(false)
+  }
+
+  return (
+    <form
+      className="add-link"
+      data-testid="add-link"
+      onSubmit={(e) => {
+        e.preventDefault()
+        submit()
+      }}
+    >
+      <h2>{S.linksAddTitle}</h2>
+      <input
+        type="text"
+        dir="auto"
+        value={title}
+        placeholder={S.linksAddTitlePlaceholder}
+        aria-label={S.linksAddTitlePlaceholder}
+        onChange={(e) => setTitle(e.target.value)}
+      />
+      <input
+        type="text"
+        inputMode="url"
+        value={url}
+        placeholder={S.linksAddUrlPlaceholder}
+        aria-label={S.linksAddUrlPlaceholder}
+        onChange={(e) => {
+          setUrl(e.target.value)
+          setInvalid(false)
+        }}
+      />
+      {invalid && <p className="add-link-error">{S.linksInvalidUrl}</p>}
+      <button type="submit" disabled={!title.trim() || !url.trim()}>
+        {S.linksAdd}
+      </button>
+    </form>
   )
 }

@@ -55,6 +55,15 @@ export const legTimeSchema = z.object({
 })
 export type LegTime = z.infer<typeof legTimeSchema>
 
+/** WGS84 coordinates for the destination-map marker of an activity.
+ *  Authored in trip.yaml, filled from maps/geocache.json by the compiler, or
+ *  placed on the map in-app (synced as the `place` entity) when missing. */
+export const geoPointSchema = z.object({
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+})
+export type GeoPoint = z.infer<typeof geoPointSchema>
+
 export const activitySchema = z.object({
   type: z.literal('activity'),
   id: idSlug,
@@ -62,6 +71,7 @@ export const activitySchema = z.object({
   start: hhmm.optional(),
   end: hhmm.optional(),
   location: z.string().optional(),
+  coords: geoPointSchema.optional(),
   navUrl: safeUrl.optional(),
   description: z.string().optional(),
   bookingRequired: z.boolean().optional(),
@@ -179,17 +189,87 @@ export const checklistItemSchema = z.object({
 export type ChecklistItem = z.infer<typeof checklistItemSchema>
 
 export const linkSchema = z.object({
+  /** Absent from hand-authored links. Family-added links carry an app-minted
+   *  `link-<uuid>` id through the relay's trip.yaml write-back so that after
+   *  a rebuild the baked copy shadows the synced one (like custom tasks). */
+  id: idSlug.optional(),
   title: z.string().min(1),
   url: safeUrl,
 })
 export type LinkEntry = z.infer<typeof linkSchema>
 
+/** The app areas whose editing the parental lock can allow or deny per tab
+ *  while it is engaged (Settings → Editing permissions). Parent mode always
+ *  has full editing; these only matter for family members who have not drawn
+ *  the pattern. */
+export const editAreas = [
+  'plan', // the Days screens' edit buttons + the Trip config panel
+  'checklist', // adding and removing tasks (ticking is always open)
+  'documents', // uploading files into the trip package
+  'links', // adding and removing links in the Links panel
+  'map', // placing and removing activity pins on the trip map
+] as const
+export type EditArea = (typeof editAreas)[number]
+
+/** Parental lock (child control): only the SHA-256 hash of the unlock
+ *  pattern ever appears in the package. Normally absent from an admin's
+ *  trip.yaml — the first family member defines it in the app, the sync relay
+ *  writes it back here, and the next build bakes it in. Delete the section
+ *  and rebuild to reset. `allow` is the per-tab editing policy while locked;
+ *  areas it omits fall back to the app defaults. */
+export const parentalLockSchema = z.object({
+  pattern: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/, 'pattern must be a 64-char lowercase hex hash'),
+  allow: z
+    .object({
+      plan: z.boolean(),
+      checklist: z.boolean(),
+      documents: z.boolean(),
+      links: z.boolean(),
+      map: z.boolean(),
+    })
+    .partial()
+    .optional(),
+})
+export type ParentalLock = z.infer<typeof parentalLockSchema>
+
+/** Away-from-home sync (decision #9's port-forward/DDNS case): a second
+ *  relay URL every installed app automatically falls back to when the
+ *  home-LAN relay is unreachable, plus the relay's shared-secret token.
+ *  Both are baked into trip.json so mid-trip any phone with internet syncs
+ *  with zero setup. The token is therefore readable by anyone holding the
+ *  compiled app — it gates the exposed relay endpoint against strangers,
+ *  it is not a secret from the family. Use https:// — installed PWAs are
+ *  served over HTTPS and browsers block mixed-content fetches to a plain
+ *  http relay (http is accepted for dev/test setups only). */
+export const syncConfigSchema = z.object({
+  awayRelay: z
+    .string()
+    .url()
+    .refine((u) => /^https?:/i.test(u), {
+      message: 'awayRelay must be an http(s) URL',
+    }),
+  token: z.string().min(1).optional(),
+})
+export type SyncConfig = z.infer<typeof syncConfigSchema>
+
 export const tripMetaSchema = z.object({
   id: idSlug,
   name: z.string().min(1),
+  /** country/region the family travels to, e.g. "Thailand" — the compile
+   *  step (tools/fetch-hero.ts) looks it up on Wikidata to download the
+   *  home-screen hero photo into the package */
+  destination: z.string().min(1).optional(),
   startDate: isoDate,
   endDate: isoDate,
   members: z.array(z.object({ name: z.string().min(1) })).default([]),
+  /** home-screen hero photo, package-relative. Normally injected by the
+   *  compiler from the images/hero.json artifact; set it explicitly in
+   *  trip.yaml to use your own photo instead. */
+  heroImage: packageFile.optional(),
+  /** attribution line for the hero photo, shown small on the card */
+  heroCredit: z.string().min(1).optional(),
 })
 export type TripMeta = z.infer<typeof tripMetaSchema>
 
@@ -201,6 +281,8 @@ export const tripSchema = z
     documents: z.array(documentSchema).default([]),
     checklist: z.array(checklistItemSchema).default([]),
     links: z.array(linkSchema).default([]),
+    parentalLock: parentalLockSchema.optional(),
+    sync: syncConfigSchema.optional(),
   })
   .superRefine((data, ctx) => {
     if (Math.trunc(data.schemaVersion) !== SCHEMA_VERSION) {

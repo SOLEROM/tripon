@@ -4,7 +4,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it } from 'vitest'
 import { tripSchema } from '../app/src/schema/trip'
-import { compileTripDir, TripCompileError } from './compile'
+import { compileTripDir, readTripSource, TripCompileError } from './compile'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const fixtureDir = join(repoRoot, 'data', 'thailand-family-2026')
@@ -15,7 +15,10 @@ describe('compile: fixture round-trip', () => {
     expect(trip.trip.id).toBe('thailand-family-2026')
     expect(trip.days).toHaveLength(10)
     expect(trip.trip.members).toHaveLength(4)
-    expect(assetFiles).toHaveLength(trip.documents.length)
+    // every document plus the baked-in hero photo artifact
+    expect(assetFiles).toHaveLength(trip.documents.length + 1)
+    expect(trip.trip.heroImage).toBe('images/hero.jpg')
+    expect(trip.trip.heroCredit).toContain('Wikimedia Commons')
 
     // round-trip: the emitted JSON must itself satisfy the schema
     const roundTripped = tripSchema.safeParse(JSON.parse(JSON.stringify(trip)))
@@ -83,6 +86,38 @@ ${minimalDay}${extra}`
 
   it('accepts a minimal valid package', () => {
     expect(() => compileTripDir(makePackage(minimalTrip()))).not.toThrow()
+  })
+
+  it('round-trips an optional parentalLock section', () => {
+    const hash = 'ab'.repeat(32)
+    const yaml = minimalTrip(`parentalLock:\n  pattern: "${hash}"\n`)
+    const { trip } = compileTripDir(makePackage(yaml))
+    expect(trip.parentalLock?.pattern).toBe(hash)
+    // and it survives the emitted-JSON re-validation like everything else
+    const roundTripped = tripSchema.safeParse(JSON.parse(JSON.stringify(trip)))
+    expect(roundTripped.success).toBe(true)
+  })
+
+  it('rejects a parentalLock that is not a 64-hex hash', () => {
+    const yaml = minimalTrip(`parentalLock:\n  pattern: "1234"\n`)
+    expect(() => compileTripDir(makePackage(yaml))).toThrow(/hex/)
+  })
+
+  it('round-trips the parentalLock per-tab editing policy', () => {
+    const hash = 'ab'.repeat(32)
+    const yaml = minimalTrip(
+      `parentalLock:\n  pattern: "${hash}"\n  allow:\n    checklist: false\n    links: true\n`,
+    )
+    const { trip } = compileTripDir(makePackage(yaml))
+    expect(trip.parentalLock?.allow).toEqual({ checklist: false, links: true })
+  })
+
+  it('rejects a non-boolean editing-policy entry', () => {
+    const hash = 'ab'.repeat(32)
+    const yaml = minimalTrip(
+      `parentalLock:\n  pattern: "${hash}"\n  allow:\n    links: sometimes\n`,
+    )
+    expect(() => compileTripDir(makePackage(yaml))).toThrow()
   })
 
   it('rejects unknown schemaVersion', () => {
@@ -216,5 +251,245 @@ links:
     const dir = mkdtempSync(join(tmpdir(), 'tripon-empty-'))
     tempDirs.push(dir)
     expect(() => compileTripDir(dir)).toThrow(/no trip.yaml/)
+  })
+
+  describe('activity coords + geocache', () => {
+    const locatedTrip = (coords: string) =>
+      minimalTrip().replace(
+        'start: "10:00"',
+        `start: "10:00"\n            location: "Grand Palace, Bangkok"${coords}`,
+      )
+
+    function firstActivity(dir: string) {
+      const { trip } = compileTripDir(dir)
+      const item = trip.days[0].blocks[0].items[0]
+      if (item.type !== 'activity') throw new Error('expected activity')
+      return item
+    }
+
+    it('accepts explicit coords in the YAML', () => {
+      const dir = makePackage(
+        locatedTrip('\n            coords: { lat: 13.75, lng: 100.49 }'),
+      )
+      expect(firstActivity(dir).coords).toEqual({ lat: 13.75, lng: 100.49 })
+    })
+
+    it('rejects out-of-range coords', () => {
+      const dir = makePackage(
+        locatedTrip('\n            coords: { lat: 95, lng: 100.49 }'),
+      )
+      expect(() => compileTripDir(dir)).toThrow(/lat|90/)
+    })
+
+    it('fills missing coords from maps/geocache.json (normalized key)', () => {
+      const dir = makePackage(locatedTrip(''))
+      mkdirSync(join(dir, 'maps'), { recursive: true })
+      writeFileSync(
+        join(dir, 'maps/geocache.json'),
+        JSON.stringify({ 'GRAND  palace, Bangkok': { lat: 13.75, lng: 100.49 } }),
+      )
+      expect(firstActivity(dir).coords).toEqual({ lat: 13.75, lng: 100.49 })
+    })
+
+    it('explicit YAML coords win over the geocache', () => {
+      const dir = makePackage(
+        locatedTrip('\n            coords: { lat: 1, lng: 2 }'),
+      )
+      mkdirSync(join(dir, 'maps'), { recursive: true })
+      writeFileSync(
+        join(dir, 'maps/geocache.json'),
+        JSON.stringify({ 'grand palace, bangkok': { lat: 13.75, lng: 100.49 } }),
+      )
+      expect(firstActivity(dir).coords).toEqual({ lat: 1, lng: 2 })
+    })
+
+    it('a null geocache entry (geocoder found nothing) stays unplaced', () => {
+      const dir = makePackage(locatedTrip(''))
+      mkdirSync(join(dir, 'maps'), { recursive: true })
+      writeFileSync(
+        join(dir, 'maps/geocache.json'),
+        JSON.stringify({ 'grand palace, bangkok': null }),
+      )
+      expect(firstActivity(dir).coords).toBeUndefined()
+    })
+
+    it('rejects a malformed geocache file', () => {
+      const dir = makePackage(locatedTrip(''))
+      mkdirSync(join(dir, 'maps'), { recursive: true })
+      writeFileSync(join(dir, 'maps/geocache.json'), '{not json')
+      expect(() => compileTripDir(dir)).toThrow(/geocache/)
+    })
+
+    it('rejects geocache entries that are not {lat, lng}', () => {
+      const dir = makePackage(locatedTrip(''))
+      mkdirSync(join(dir, 'maps'), { recursive: true })
+      writeFileSync(
+        join(dir, 'maps/geocache.json'),
+        JSON.stringify({ somewhere: { lat: 'x' } }),
+      )
+      expect(() => compileTripDir(dir)).toThrow(/geocache/)
+    })
+  })
+
+  describe('separate checklist.yaml', () => {
+    const checklistYaml = `# seed tasks
+checklist:
+  - id: task-1
+    title: Pack bags
+    phase: before
+`
+
+    function makeSplitPackage(tripYaml: string, checklist: string): string {
+      const dir = makePackage(tripYaml)
+      writeFileSync(join(dir, 'checklist.yaml'), checklist)
+      return dir
+    }
+
+    it('compiles tasks from checklist.yaml into trip.checklist', () => {
+      const dir = makeSplitPackage(minimalTrip(), checklistYaml)
+      const { trip } = compileTripDir(dir)
+      expect(trip.checklist).toHaveLength(1)
+      expect(trip.checklist[0].id).toBe('task-1')
+    })
+
+    it('merged source keeps both files, comments included', () => {
+      const dir = makeSplitPackage(minimalTrip(), checklistYaml)
+      const source = readTripSource(dir)
+      expect(source).toContain('# seed tasks')
+      expect(source).toContain('schemaVersion: 1')
+    })
+
+    it('still accepts checklist inline in trip.yaml when there is no checklist.yaml', () => {
+      const dir = makePackage(
+        minimalTrip('\nchecklist:\n  - id: task-1\n    title: Old style\n    phase: before\n'),
+      )
+      expect(compileTripDir(dir).trip.checklist).toHaveLength(1)
+    })
+
+    it('rejects a checklist in both trip.yaml and checklist.yaml', () => {
+      const dir = makeSplitPackage(
+        minimalTrip('\nchecklist:\n  - id: task-1\n    title: Dup\n    phase: before\n'),
+        checklistYaml,
+      )
+      expect(() => compileTripDir(dir)).toThrow(/both/)
+    })
+
+    it('rejects a checklist.yaml with unexpected top-level keys', () => {
+      const dir = makeSplitPackage(
+        minimalTrip(),
+        'checklist: []\ndays: []\n',
+      )
+      expect(() => compileTripDir(dir)).toThrow(/checklist.yaml/)
+    })
+
+    it('reports checklist.yaml syntax errors with the file name', () => {
+      const dir = makeSplitPackage(minimalTrip(), 'checklist: [unclosed')
+      expect(() => compileTripDir(dir)).toThrow(/checklist.yaml/)
+    })
+
+    it('cross-validates checklist.yaml tasks against trip.yaml content', () => {
+      const dir = makeSplitPackage(
+        minimalTrip(),
+        'checklist:\n  - id: task-1\n    title: Task\n    phase: before\n    documentId: nope\n',
+      )
+      expect(() => compileTripDir(dir)).toThrow(/unknown document/)
+    })
+  })
+})
+
+describe('compile: hero image', () => {
+  const tempDirs: string[] = []
+  afterEach(() => {
+    for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true })
+  })
+
+  /** minimal package with hero-related trip meta lines + package files */
+  function makeHeroPackage(metaExtra: string, files: Record<string, string> = {}): string {
+    const dir = mkdtempSync(join(tmpdir(), 'tripon-hero-'))
+    tempDirs.push(dir)
+    writeFileSync(
+      join(dir, 'trip.yaml'),
+      `
+schemaVersion: 1
+trip:
+  id: test-trip
+  name: Test
+${metaExtra}
+  startDate: "2026-01-01"
+  endDate: "2026-01-03"
+days:
+  - date: "2026-01-02"
+    title: Day one
+    blocks:
+      - items:
+          - type: activity
+            id: act-1
+            title: Something
+`,
+    )
+    for (const [file, content] of Object.entries(files)) {
+      mkdirSync(dirname(join(dir, file)), { recursive: true })
+      writeFileSync(join(dir, file), content)
+    }
+    return dir
+  }
+
+  const manifest = JSON.stringify({
+    version: 1,
+    query: 'Thailand',
+    file: 'images/hero.jpg',
+    commonsFile: 'File:Railay Beach banner.jpg',
+    credit: 'Photo: Wikigod · CC BY 3.0 · Wikimedia Commons',
+  })
+
+  it('bakes the fetch-hero artifact into trip.json', () => {
+    const dir = makeHeroPackage('  destination: Thailand', {
+      'images/hero.jpg': 'x',
+      'images/hero.json': manifest,
+    })
+    const { trip, assetFiles } = compileTripDir(dir)
+    expect(trip.trip.heroImage).toBe('images/hero.jpg')
+    expect(trip.trip.heroCredit).toContain('CC BY 3.0')
+    expect(assetFiles).toContain('images/hero.jpg')
+  })
+
+  it('an explicit trip.heroImage wins over the artifact', () => {
+    const dir = makeHeroPackage('  heroImage: images/own.jpg', {
+      'images/own.jpg': 'x',
+      'images/hero.jpg': 'x',
+      'images/hero.json': manifest,
+    })
+    const { trip, assetFiles } = compileTripDir(dir)
+    expect(trip.trip.heroImage).toBe('images/own.jpg')
+    expect(trip.trip.heroCredit).toBeUndefined()
+    expect(assetFiles).toContain('images/own.jpg')
+    expect(assetFiles).not.toContain('images/hero.jpg')
+  })
+
+  it('rejects an explicit heroImage whose file is missing', () => {
+    const dir = makeHeroPackage('  heroImage: images/own.jpg')
+    expect(() => compileTripDir(dir)).toThrow(/missing file/)
+  })
+
+  it('rejects a manifest whose image file is gone', () => {
+    const dir = makeHeroPackage('  destination: Thailand', {
+      'images/hero.json': manifest,
+    })
+    expect(() => compileTripDir(dir)).toThrow(/fetch-hero/)
+  })
+
+  it('rejects a malformed hero manifest with the file name', () => {
+    const dir = makeHeroPackage('  destination: Thailand', {
+      'images/hero.jpg': 'x',
+      'images/hero.json': '{"version": 2}',
+    })
+    expect(() => compileTripDir(dir)).toThrow(/hero.json/)
+  })
+
+  it('a package without artifact or destination stays hero-less', () => {
+    const dir = makeHeroPackage('  destination: Thailand')
+    const { trip, assetFiles } = compileTripDir(dir)
+    expect(trip.trip.heroImage).toBeUndefined()
+    expect(assetFiles).toHaveLength(0)
   })
 })

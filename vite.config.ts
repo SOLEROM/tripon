@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
@@ -9,6 +10,17 @@ import { tripDevPlugin } from './tools/vite-trip-plugin'
 // generic dev identity and serves data/$TRIP live via tripDevPlugin.
 const tripName = process.env.TRIP ?? 'thailand-family-2026'
 const manifestName = process.env.TRIP_NAME ?? 'TripOn (dev)'
+
+// Real PWA installs need a secure origin; run.sh sets TRIPON_HTTPS=1 when
+// `./run.sh --https-setup` has produced certs/. Gated on the env var (not on
+// certs/ existing) so the Playwright webServer stays plain-HTTP localhost.
+const https =
+  process.env.TRIPON_HTTPS === '1'
+    ? {
+        cert: readFileSync(resolve(__dirname, 'certs/cert.pem')),
+        key: readFileSync(resolve(__dirname, 'certs/key.pem')),
+      }
+    : undefined
 const shortName =
   process.env.TRIP_SHORT_NAME ??
   (manifestName.length > 12 ? manifestName.slice(0, 12) : manifestName)
@@ -20,8 +32,8 @@ export default defineConfig({
     outDir: resolve(__dirname, 'dist'),
     emptyOutDir: true,
   },
-  server: { host: true },
-  preview: { host: true },
+  server: { host: true, https },
+  preview: { host: true, https },
   plugins: [
     react(),
     tripDevPlugin(resolve(__dirname, 'data', tripName)),
@@ -35,8 +47,8 @@ export default defineConfig({
         start_url: '.',
         scope: '.',
         display: 'standalone',
-        background_color: '#10141f',
-        theme_color: '#10141f',
+        background_color: '#f6efe3',
+        theme_color: '#f6efe3',
         icons: [
           { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
           {
@@ -51,7 +63,7 @@ export default defineConfig({
         // precache the whole trip package (trip.json, documents, tickets,
         // maps, images) so the app works in airplane mode
         globPatterns: [
-          '**/*.{js,css,html,svg,png,jpg,jpeg,webp,gif,ico,json,pdf,webmanifest,txt}',
+          '**/*.{js,css,html,svg,png,jpg,jpeg,webp,gif,ico,json,pdf,webmanifest,txt,woff2,yaml}',
         ],
         maximumFileSizeToCacheInBytes: 30 * 1024 * 1024,
         navigateFallback: 'index.html',

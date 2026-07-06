@@ -7,7 +7,15 @@ app/public/trip/
 app/public/manifest-trip.json
 test-results/
 playwright-report/
+# disposable trip-package copy the e2e relay writes uploads into
+.e2e-relay-pkg/
+# mkcert TLS material (./run.sh --https-setup) — never commit the private key
+certs/
 sync-server/*.db
 sync-server/*.db-journal
 *.log
 .DS_Store
+.gstack/
+ref/
+/data/thailand-family-2026/
+/data/thailand-family-2026/*

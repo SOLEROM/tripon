@@ -27,7 +27,11 @@ export default defineConfig({
       timeout: 240_000,
     },
     {
-      command: 'node sync-server/server.mjs --port=8798 --db=:memory:',
+      // fresh scratch copy of the package each run: upload + write-back tests
+      // exercise the real file paths without touching data/
+      command:
+        'rm -rf .e2e-relay-pkg && mkdir -p .e2e-relay-pkg && cp -r data/thailand-family-2026/. .e2e-relay-pkg/ && ' +
+        'node sync-server/server.mjs --port=8798 --db=:memory: --trip-dir=.e2e-relay-pkg',
       url: 'http://localhost:8798/health',
       reuseExistingServer: false,
       timeout: 30_000,

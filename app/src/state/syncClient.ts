@@ -1,9 +1,20 @@
 import {
   mergeChecklistChange,
+  mergeLinkChange,
+  mergeLinkMarkChange,
+  mergeLockChange,
   mergeNoteChange,
+  mergePlaceChange,
+  mergeTaskChange,
   type ChangeRecord,
 } from '../logic/merge'
-import { getLastSeq, setLastSeq, type TripDb } from './db'
+import {
+  getLastSeq,
+  getLockRecord,
+  setLastSeq,
+  setLockRecord,
+  type TripDb,
+} from './db'
 
 /**
  * Sync client (stage 5): push the pending queue to the relay, pull everything
@@ -23,13 +34,28 @@ export interface SyncResult {
 }
 
 const FETCH_TIMEOUT_MS = 12_000
+// uploads carry whole files over hotel/home Wi-Fi — give them longer
+const UPLOAD_TIMEOUT_MS = 60_000
+
+const RELAY_PORT = 8787
+
+/** Pure core of defaultRelayUrl (unit-tested; window-free). The relay scheme
+ *  must follow the page scheme: an HTTPS page cannot fetch a plain-HTTP relay
+ *  (browsers block mixed content), so run.sh starts the relay with the same
+ *  mkcert certificate whenever the app itself is served over HTTPS. */
+export function relayUrlFor(
+  protocol: string,
+  hostname: string,
+  relayParam: string | null,
+): string {
+  if (relayParam) return relayParam
+  const scheme = protocol === 'https:' ? 'https' : 'http'
+  return `${scheme}://${hostname}:${RELAY_PORT}`
+}
 
 export function defaultRelayUrl(): string {
   const param = new URLSearchParams(window.location.search).get('relay')
-  if (param) return param
-  // the relay speaks plain HTTP even when the app is served over HTTPS (the
-  // mkcert workaround) — don't inherit the page protocol, or sync breaks
-  return `http://${window.location.hostname}:8787`
+  return relayUrlFor(window.location.protocol, window.location.hostname, param)
 }
 
 /** fetch with a hard timeout so a half-open connection (sleep/wake, captive
@@ -38,9 +64,10 @@ async function fetchWithTimeout(
   input: string,
   init: RequestInit,
   token: string | null,
+  timeoutMs: number = FETCH_TIMEOUT_MS,
 ): Promise<Response> {
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS)
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
   const headers = new Headers(init.headers)
   if (token) headers.set('Authorization', `Bearer ${token}`)
   try {
@@ -73,6 +100,43 @@ async function pushPending(
   await tx.done
 }
 
+/** Merge one incoming change into the matching local store. Shared by the
+ *  relay pull loop and hotel-mode peer sync (WebRTC hub / bundle import) —
+ *  every transport converges through the same LWW merge functions. */
+export async function applyChangeToDb(
+  db: TripDb,
+  change: ChangeRecord,
+): Promise<void> {
+  if (change.entity === 'checklist') {
+    const local = await db.get('checklist', change.entityId)
+    await db.put('checklist', mergeChecklistChange(local, change))
+  } else if (change.entity === 'note') {
+    const local = await db.get('notes', change.entityId)
+    const merged = mergeNoteChange(local, change)
+    if (merged) await db.put('notes', merged)
+  } else if (change.entity === 'task') {
+    const local = await db.get('customTasks', change.entityId)
+    const merged = mergeTaskChange(local, change)
+    if (merged) await db.put('customTasks', merged)
+  } else if (change.entity === 'lock') {
+    const local = await getLockRecord(db)
+    const merged = mergeLockChange(local ?? undefined, change)
+    if (merged) await setLockRecord(db, merged)
+  } else if (change.entity === 'place') {
+    const local = await db.get('places', change.entityId)
+    const merged = mergePlaceChange(local, change)
+    if (merged) await db.put('places', merged)
+  } else if (change.entity === 'link') {
+    const local = await db.get('customLinks', change.entityId)
+    const merged = mergeLinkChange(local, change)
+    if (merged) await db.put('customLinks', merged)
+  } else if (change.entity === 'linkmark') {
+    const local = await db.get('linkMarks', change.entityId)
+    const merged = mergeLinkMarkChange(local, change)
+    if (merged) await db.put('linkMarks', merged)
+  }
+}
+
 async function pullAndMerge(
   db: TripDb,
   relayUrl: string,
@@ -97,14 +161,7 @@ async function pullAndMerge(
     if (body.changes.length === 0) break
 
     for (const change of body.changes) {
-      if (change.entity === 'checklist') {
-        const local = await db.get('checklist', change.entityId)
-        await db.put('checklist', mergeChecklistChange(local, change))
-      } else if (change.entity === 'note') {
-        const local = await db.get('notes', change.entityId)
-        const merged = mergeNoteChange(local, change)
-        if (merged) await db.put('notes', merged)
-      }
+      await applyChangeToDb(db, change)
       applied.push(change)
     }
     const maxSeq = body.changes.reduce(
@@ -133,4 +190,58 @@ export async function syncOnce(
 
 export async function pendingCount(db: TripDb): Promise<number> {
   return db.count('pending')
+}
+
+/** Whether the relay accepts document uploads for this trip, and where on the
+ *  trip server they land (the package's documents/ folder). */
+export interface UploadInfo {
+  enabled: boolean
+  folder: string | null
+}
+
+export async function fetchUploadInfo(
+  relayUrl: string,
+  tripId: string,
+  token: string | null = null,
+): Promise<UploadInfo> {
+  const base = relayUrl.replace(/\/+$/, '')
+  const res = await fetchWithTimeout(
+    `${base}/upload-info?trip=${encodeURIComponent(tripId)}`,
+    {},
+    token,
+  )
+  if (!res.ok) throw new Error(`upload info failed: HTTP ${res.status}`)
+  const body = (await res.json()) as { enabled?: unknown; folder?: unknown }
+  return {
+    enabled: body.enabled === true,
+    folder: typeof body.folder === 'string' ? body.folder : null,
+  }
+}
+
+export interface UploadOutcome {
+  savedAs: string
+  folder: string
+}
+
+/** Push one file into the trip package's documents/ folder on the relay. */
+export async function uploadDocument(
+  relayUrl: string,
+  tripId: string,
+  file: File,
+  token: string | null = null,
+): Promise<UploadOutcome> {
+  const base = relayUrl.replace(/\/+$/, '')
+  const query = `trip=${encodeURIComponent(tripId)}&name=${encodeURIComponent(file.name)}`
+  const res = await fetchWithTimeout(
+    `${base}/upload?${query}`,
+    { method: 'POST', body: file },
+    token,
+    UPLOAD_TIMEOUT_MS,
+  )
+  if (!res.ok) throw new Error(`upload failed: HTTP ${res.status}`)
+  const body = (await res.json()) as { savedAs?: unknown; folder?: unknown }
+  if (typeof body.savedAs !== 'string' || typeof body.folder !== 'string') {
+    throw new Error('upload failed: malformed relay response')
+  }
+  return { savedAs: body.savedAs, folder: body.folder }
 }

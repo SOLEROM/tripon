@@ -5,7 +5,13 @@ import {
   type ChecklistRecord,
   type StatusEvent,
 } from './checklist'
+import { sanitizeEditPermissions } from './editPermissions'
+import { isValidLinkPayload, type CustomLink } from './links'
+import { isValidLinkMarkPayload, type LinkMarkRecord } from './linkMarks'
 import type { Note } from './notes'
+import { isValidLockPayload, type LockRecord } from './patternLock'
+import { isValidPlacePayload, type PlaceRecord } from './places'
+import { isValidTaskPayload, type CustomTask } from './tasks'
 
 /**
  * Sync merge rules (stage 5): last-write-wins by timestamp with device-id
@@ -13,7 +19,14 @@ import type { Note } from './notes'
  * Pure functions — the sync client and the unit tests share them.
  */
 
-export type ChangeEntity = 'checklist' | 'note'
+export type ChangeEntity =
+  | 'checklist'
+  | 'note'
+  | 'task'
+  | 'lock'
+  | 'place'
+  | 'link'
+  | 'linkmark'
 
 export interface ChangeRecord {
   /** globally unique id, minted by the writing device */
@@ -131,6 +144,216 @@ export function mergeNoteChange(
     updatedAt: change.ts,
     authorDevice: change.deviceId,
     deleted: false,
+  }
+}
+
+/** Merge an incoming family-added task change. Same LWW + tombstone rules as
+ *  notes: deletes replicate as tombstones, malformed payloads are dropped. */
+export function mergeTaskChange(
+  local: CustomTask | undefined,
+  change: ChangeRecord,
+): CustomTask | undefined {
+  if (local && !wins(change.ts, change.deviceId, local.updatedAt, local.authorDevice)) {
+    return local
+  }
+  if (change.op === 'delete') {
+    if (!local) {
+      return {
+        id: change.entityId,
+        title: '',
+        phase: 'before',
+        author: change.deviceName,
+        authorDevice: change.deviceId,
+        createdAt: change.ts,
+        updatedAt: change.ts,
+        deleted: true,
+      }
+    }
+    return {
+      ...local,
+      updatedAt: change.ts,
+      authorDevice: change.deviceId,
+      deleted: true,
+    }
+  }
+  const incoming = change.payload
+  if (!isValidTaskPayload(incoming)) {
+    return local
+  }
+  return {
+    ...incoming,
+    id: change.entityId,
+    updatedAt: change.ts,
+    authorDevice: change.deviceId,
+    deleted: false,
+  }
+}
+
+/** Merge an incoming family-added link change. Same LWW + tombstone rules as
+ *  tasks: deletes replicate as tombstones, malformed payloads are dropped. */
+export function mergeLinkChange(
+  local: CustomLink | undefined,
+  change: ChangeRecord,
+): CustomLink | undefined {
+  if (local && !wins(change.ts, change.deviceId, local.updatedAt, local.authorDevice)) {
+    return local
+  }
+  if (change.op === 'delete') {
+    if (!local) {
+      return {
+        id: change.entityId,
+        title: '',
+        url: 'https://invalid.example',
+        author: change.deviceName,
+        authorDevice: change.deviceId,
+        createdAt: change.ts,
+        updatedAt: change.ts,
+        deleted: true,
+      }
+    }
+    return {
+      ...local,
+      updatedAt: change.ts,
+      authorDevice: change.deviceId,
+      deleted: true,
+    }
+  }
+  const incoming = change.payload
+  if (!isValidLinkPayload(incoming)) {
+    return local
+  }
+  return {
+    ...incoming,
+    id: change.entityId,
+    updatedAt: change.ts,
+    authorDevice: change.deviceId,
+    deleted: false,
+  }
+}
+
+/** Merge an incoming activity-placement change (map pin for an activity the
+ *  compiler left without coords). Same LWW + tombstone rules as notes/tasks;
+ *  the entityId is the activity's id. */
+export function mergePlaceChange(
+  local: PlaceRecord | undefined,
+  change: ChangeRecord,
+): PlaceRecord | undefined {
+  if (local && !wins(change.ts, change.deviceId, local.updatedAt, local.authorDevice)) {
+    return local
+  }
+  if (change.op === 'delete') {
+    if (!local) {
+      // tombstone for a pin we never had — keep it so a late-arriving older
+      // upsert cannot resurrect the removed pin
+      return {
+        activityId: change.entityId,
+        lat: 0,
+        lng: 0,
+        author: change.deviceName,
+        authorDevice: change.deviceId,
+        createdAt: change.ts,
+        updatedAt: change.ts,
+        deleted: true,
+      }
+    }
+    return {
+      ...local,
+      updatedAt: change.ts,
+      authorDevice: change.deviceId,
+      deleted: true,
+    }
+  }
+  const incoming = change.payload
+  if (!isValidPlacePayload(incoming)) {
+    return local
+  }
+  return {
+    ...incoming,
+    activityId: change.entityId,
+    updatedAt: change.ts,
+    authorDevice: change.deviceId,
+    deleted: false,
+  }
+}
+
+/** Merge an incoming link-relevance mark ("this Links-panel link matters for
+ *  this itinerary item"). Same LWW + tombstone rules as places; the entityId
+ *  is the deterministic mark id, so replicas marking the same (item, link)
+ *  pair converge on a single record. */
+export function mergeLinkMarkChange(
+  local: LinkMarkRecord | undefined,
+  change: ChangeRecord,
+): LinkMarkRecord | undefined {
+  if (local && !wins(change.ts, change.deviceId, local.updatedAt, local.authorDevice)) {
+    return local
+  }
+  if (change.op === 'delete') {
+    if (!local) {
+      // tombstone for a mark we never had — keep it so a late-arriving older
+      // upsert cannot resurrect the removed mark
+      return {
+        id: change.entityId,
+        itemId: '',
+        linkKey: '',
+        author: change.deviceName,
+        authorDevice: change.deviceId,
+        createdAt: change.ts,
+        updatedAt: change.ts,
+        deleted: true,
+      }
+    }
+    return {
+      ...local,
+      updatedAt: change.ts,
+      authorDevice: change.deviceId,
+      deleted: true,
+    }
+  }
+  const incoming = change.payload
+  if (!isValidLinkMarkPayload(incoming)) {
+    return local
+  }
+  return {
+    ...incoming,
+    id: change.entityId,
+    updatedAt: change.ts,
+    authorDevice: change.deviceId,
+    deleted: false,
+  }
+}
+
+/** Merge an incoming parental-lock change (a single record per trip). Same
+ *  LWW rules; a delete becomes a `pattern: null` tombstone so removing the
+ *  lock replicates and outranks a lock baked into the bundled build. The
+ *  per-tab editing policy (`allow`) rides on the same record and wins or
+ *  loses with it as one unit. */
+export function mergeLockChange(
+  local: LockRecord | undefined,
+  change: ChangeRecord,
+): LockRecord | undefined {
+  if (
+    local &&
+    !wins(change.ts, change.deviceId, local.updatedAt, local.authorDevice)
+  ) {
+    return local
+  }
+  if (change.op === 'delete') {
+    return {
+      pattern: null,
+      updatedAt: change.ts,
+      authorDevice: change.deviceId,
+      authorName: change.deviceName,
+    }
+  }
+  if (!isValidLockPayload(change.payload)) {
+    return local
+  }
+  return {
+    pattern: change.payload.pattern,
+    allow: sanitizeEditPermissions(change.payload.allow),
+    updatedAt: change.ts,
+    authorDevice: change.deviceId,
+    authorName: change.deviceName,
   }
 }
 

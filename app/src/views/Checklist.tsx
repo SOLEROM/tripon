@@ -1,117 +1,124 @@
 import { Link } from 'react-router-dom'
-import { useNow } from '../lib/now'
+import { CheckRow } from '../components/TaskSection'
 import { useTrip } from '../lib/TripContext'
 import {
-  cycleStatus,
-  toggleBlocked,
-  type ChecklistStatus,
-} from '../logic/checklist'
-import { localDateOf } from '../logic/datetime'
-import { formatDateShort } from '../logic/datetime'
+  itemTitles,
+  mergedChecklist,
+  type CustomTask,
+} from '../logic/tasks'
 import { useAppState } from '../state/StateContext'
-import type { ChecklistItem } from '../schema/trip'
+import type { ChecklistItem, ChecklistPhase } from '../schema/trip'
 import { S } from '../strings'
 
-function CheckRow({ item }: { item: ChecklistItem }) {
-  const { checklist, setChecklistStatus } = useAppState()
-  const now = useNow()
-  const record = checklist.get(item.id)
-  const status: ChecklistStatus = record?.status ?? 'open'
-  const overdue =
-    status !== 'done' && item.due != null && item.due < localDateOf(now)
+function PhaseSection({
+  title,
+  phase,
+  items,
+  custom,
+  titles,
+  collapsible = false,
+}: {
+  title: string
+  phase: ChecklistPhase
+  items: ChecklistItem[]
+  custom: ReadonlyMap<string, CustomTask>
+  titles: ReadonlyMap<string, string>
+  /** render as click-to-expand, collapsed by default */
+  collapsible?: boolean
+}) {
+  const { removeTask, canEditArea } = useAppState()
+  const canEditTasks = canEditArea('checklist')
+  const body = (
+    <>
+      {items.map((item) => {
+        const own = custom.get(item.id)
+        return (
+          <CheckRow
+            item={item}
+            key={item.id}
+            addedBy={own?.author}
+            onRemove={
+              own && canEditTasks ? () => removeTask(own.id) : undefined
+            }
+            itemTitle={item.itemId ? titles.get(item.itemId) : undefined}
+          />
+        )
+      })}
+    </>
+  )
 
-  const meta: string[] = []
-  if (item.due) meta.push(S.checklistDue(formatDateShort(item.due)))
-  if (item.owner) meta.push(S.checklistOwner(item.owner))
-  if (status === 'blocked') meta.push(S.checklistBlocked)
+  if (collapsible) {
+    return (
+      <details className="phase-collapse" data-testid={`phase-${phase}`}>
+        <summary>
+          <h2>{title}</h2>
+        </summary>
+        {body}
+      </details>
+    )
+  }
 
   return (
-    <div className={`check-row ${status}`} data-testid={`check-${item.id}`}>
-      <button
-        className="check-toggle"
-        aria-label={item.title}
-        data-testid={`check-toggle-${item.id}`}
-        onClick={() => setChecklistStatus(item.id, cycleStatus(status))}
-      >
-        {status === 'done' ? '✓' : status === 'blocked' ? '!' : ''}
-      </button>
-      <div className="check-body">
-        <div className="check-title" dir="auto">
-          {item.title}
-        </div>
-        {item.description && (
-          <div className="check-meta" dir="auto">
-            {item.description}
-          </div>
-        )}
-        {meta.length > 0 && (
-          <div className={`check-meta${overdue ? ' overdue' : ''}`}>
-            {meta.join(' · ')}
-          </div>
-        )}
-        {(item.itemId || item.documentId || item.url) && (
-          <div className="check-links">
-            {item.itemId && (
-              <Link to={`/item/${item.itemId}`}>{S.checklistJumpToItem}</Link>
-            )}
-            {item.documentId && (
-              <Link to={`/documents/${item.documentId}`}>
-                {S.checklistJumpToDoc}
-              </Link>
-            )}
-            {item.url && (
-              <a href={item.url} target="_blank" rel="noopener noreferrer">
-                {S.checklistOpenLink}
-              </a>
-            )}
-          </div>
-        )}
-      </div>
-      <button
-        className="check-block-btn"
-        onClick={() => setChecklistStatus(item.id, toggleBlocked(status))}
-      >
-        {status === 'blocked' ? S.checklistUnblock : S.checklistBlock}
-      </button>
-    </div>
+    <section>
+      <h2>{title}</h2>
+      {body}
+    </section>
   )
 }
 
 /** Before/during checklists (stage 3). Status lives in IndexedDB and syncs
- *  across devices in stage 5. */
+ *  across devices; family-added tasks (stage 6) sync the same way and are
+ *  persisted into the trip package's checklist.yaml by the relay. Adding and
+ *  removing tasks can be made parent-only under Settings → Editing
+ *  permissions; ticking is always open. */
 export function Checklist() {
   const trip = useTrip()
+  const { customTasks, canEditArea } = useAppState()
+  const canEditTasks = canEditArea('checklist')
 
-  if (trip.checklist.length === 0) {
-    return (
-      <div>
-        <h1>{S.checklistTitle}</h1>
-        <p className="muted">{S.checklistEmpty}</p>
-      </div>
-    )
-  }
-  const before = trip.checklist.filter((c) => c.phase === 'before')
-  const during = trip.checklist.filter((c) => c.phase === 'during')
+  const all = mergedChecklist(trip.checklist, customTasks)
+  const titles = itemTitles(trip.days)
+  // custom tasks not shadowed by a compiled id — these get remove buttons
+  const bakedIds = new Set(trip.checklist.map((c) => c.id))
+  const custom = new Map(
+    customTasks.filter((t) => !t.deleted && !bakedIds.has(t.id)).map((t) => [t.id, t]),
+  )
 
   return (
     <div data-testid="checklist">
-      <h1>{S.checklistTitle}</h1>
-      {before.length > 0 && (
-        <section>
-          <h2>{S.checklistBefore}</h2>
-          {before.map((item) => (
-            <CheckRow item={item} key={item.id} />
-          ))}
-        </section>
+      <div className="view-head">
+        <h1>{S.checklistTitle}</h1>
+        {canEditTasks && (
+          <Link
+            to="/checklist/new"
+            className="list-toggle"
+            data-testid="task-new-open"
+          >
+            + {S.taskNewTitle}
+          </Link>
+        )}
+      </div>
+      {!canEditTasks && (
+        <p className="muted add-link-locked" data-testid="task-new-locked">
+          🔒 {S.checklistAddLocked}{' '}
+          <Link to="/settings/lock">{S.permUnlockLink}</Link>
+        </p>
       )}
-      {during.length > 0 && (
-        <section>
-          <h2>{S.checklistDuring}</h2>
-          {during.map((item) => (
-            <CheckRow item={item} key={item.id} />
-          ))}
-        </section>
-      )}
+      <PhaseSection
+        title={S.checklistBefore}
+        phase="before"
+        items={all.filter((c) => c.phase === 'before')}
+        custom={custom}
+        titles={titles}
+        collapsible
+      />
+      <PhaseSection
+        title={S.checklistDuring}
+        phase="during"
+        items={all.filter((c) => c.phase === 'during')}
+        custom={custom}
+        titles={titles}
+      />
     </div>
   )
 }

@@ -2,7 +2,9 @@ import { expect, test, type Browser, type Page } from '@playwright/test'
 import {
   nav,
   openApp,
+  openBeforeTasks,
   RELAY_URL,
+  showDayList,
   waitForPendingCount,
   waitForRelayChanges,
 } from './helpers'
@@ -22,6 +24,7 @@ async function newDevice(
   const page = await context.newPage()
   await openApp(page, { now, device, relay, path: '/checklist' })
   await expect(page.getByTestId('checklist')).toBeVisible()
+  await openBeforeTasks(page) // all fixture sync targets are before-phase
   return page
 }
 
@@ -33,6 +36,7 @@ async function syncNow(page: Page) {
     { timeout: 15_000 },
   )
   await nav(page, 'Tasks').click()
+  await openBeforeTasks(page) // re-mounting the view collapses the section
 }
 
 test('two devices converge on different checklist items', async ({ browser }) => {
@@ -90,6 +94,7 @@ test('notes sync between devices', async ({ browser }) => {
   const b = await newDevice(browser, 'NoteReader', '2026-08-05T18:30')
 
   await nav(a, 'Days').click()
+  await showDayList(a)
   await a.getByTestId('day-row').nth(1).click()
   await a.getByTestId('note-input').fill('שוק האוכל היה שווה')
   await a.getByTestId('note-add').click()
@@ -97,9 +102,36 @@ test('notes sync between devices', async ({ browser }) => {
 
   await syncNow(b)
   await nav(b, 'Days').click()
+  await showDayList(b)
   await b.getByTestId('day-row').nth(1).click()
   await expect(b.getByTestId('note')).toContainText('שוק האוכל היה שווה')
   await expect(b.getByTestId('note')).toContainText('NoteWriter')
+
+  await a.context().close()
+  await b.context().close()
+})
+
+test('link marks sync between devices', async ({ browser }) => {
+  const a = await newDevice(browser, 'MarkWriter', '2026-08-05T12:00')
+  const b = await newDevice(browser, 'MarkReader', '2026-08-05T12:30')
+  const itemUrl = (now: string) =>
+    `/?now=${now}&relay=${RELAY_URL}#/item/taxi-bkk-hotel`
+
+  // A marks the Grab taxi link as relevant for the airport-taxi transfer
+  await a.goto(itemUrl('2026-08-05T12:00'))
+  await a.getByTestId('item-links-choose').click()
+  await a
+    .getByTestId('item-link-pick')
+    .filter({ hasText: 'Grab (taxi app)' })
+    .click()
+  await waitForRelayChanges(a, { entity: 'linkmark' }, 1)
+
+  // B pulls the mark and sees the link on the same item
+  await syncNow(b)
+  await b.goto(itemUrl('2026-08-05T12:30'))
+  await expect(
+    b.getByTestId('item-link').filter({ hasText: 'Grab (taxi app)' }),
+  ).toBeVisible()
 
   await a.context().close()
   await b.context().close()

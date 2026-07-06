@@ -1,7 +1,14 @@
-import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
+import type { DBSchema, IDBPDatabase } from 'idb'
+import { randomId } from '../lib/uuid'
+import { openVerified, type StoreSpec } from './openVerified'
 import type { ChecklistRecord } from '../logic/checklist'
+import type { CustomLink } from '../logic/links'
+import type { LinkMarkRecord } from '../logic/linkMarks'
 import type { ChangeRecord } from '../logic/merge'
 import type { Note } from '../logic/notes'
+import type { LockRecord } from '../logic/patternLock'
+import type { PlaceRecord } from '../logic/places'
+import type { CustomTask } from '../logic/tasks'
 
 /**
  * Local device state (stages 3–5): IndexedDB via idb, one database per trip
@@ -10,7 +17,7 @@ import type { Note } from '../logic/notes'
  * it's baked into the PWA.
  */
 
-export const LOCAL_STATE_VERSION = 1
+export const LOCAL_STATE_VERSION = 6
 
 export interface DeviceIdentity {
   id: string
@@ -20,21 +27,36 @@ export interface DeviceIdentity {
 interface TripDbSchema extends DBSchema {
   checklist: { key: string; value: ChecklistRecord }
   notes: { key: string; value: Note }
+  customTasks: { key: string; value: CustomTask }
+  customLinks: { key: string; value: CustomLink }
+  linkMarks: { key: string; value: LinkMarkRecord }
+  places: { key: string; value: PlaceRecord }
   pending: { key: string; value: ChangeRecord }
   meta: { key: string; value: unknown }
 }
 
 export type TripDb = IDBPDatabase<TripDbSchema>
 
+/** Every store the current code touches. Adding one here is enough — bump
+ *  LOCAL_STATE_VERSION for hygiene, but openVerified heals databases whose
+ *  on-disk version already claims "current" without the new store. */
+const TRIP_STORES: readonly StoreSpec<TripDbSchema>[] = [
+  { name: 'checklist', keyPath: 'itemId' },
+  { name: 'notes', keyPath: 'id' },
+  { name: 'customTasks', keyPath: 'id' },
+  { name: 'customLinks', keyPath: 'id' },
+  { name: 'linkMarks', keyPath: 'id' },
+  { name: 'places', keyPath: 'activityId' },
+  { name: 'pending', keyPath: 'changeId' },
+  { name: 'meta' },
+]
+
 export function openTripDb(tripId: string): Promise<TripDb> {
-  return openDB<TripDbSchema>(`tripon-${tripId}`, LOCAL_STATE_VERSION, {
-    upgrade(db) {
-      db.createObjectStore('checklist', { keyPath: 'itemId' })
-      db.createObjectStore('notes', { keyPath: 'id' })
-      db.createObjectStore('pending', { keyPath: 'changeId' })
-      db.createObjectStore('meta')
-    },
-  })
+  return openVerified<TripDbSchema>(
+    `tripon-${tripId}`,
+    LOCAL_STATE_VERSION,
+    TRIP_STORES,
+  )
 }
 
 export async function loadIdentity(
@@ -46,7 +68,7 @@ export async function loadIdentity(
     | undefined
   let identity: DeviceIdentity =
     existing ?? {
-      id: crypto.randomUUID(),
+      id: randomId(),
       name: `Traveler-${Math.random().toString(36).slice(2, 6)}`,
     }
   if (requestedName && requestedName !== identity.name) {
@@ -74,6 +96,19 @@ export async function getStoredRelayUrl(db: TripDb): Promise<string | null> {
 
 export async function setStoredRelayUrl(db: TripDb, url: string) {
   await db.put('meta', url, 'relayUrl')
+}
+
+/** The synced parental-lock record — a single record per trip, so it lives
+ *  in the meta store rather than its own object store (no version bump). */
+export async function getLockRecord(db: TripDb): Promise<LockRecord | null> {
+  const value = (await db.get('meta', 'parentalLock')) as
+    | LockRecord
+    | undefined
+  return value && typeof value.updatedAt === 'number' ? value : null
+}
+
+export async function setLockRecord(db: TripDb, record: LockRecord) {
+  await db.put('meta', record, 'parentalLock')
 }
 
 export async function getStoredToken(db: TripDb): Promise<string | null> {

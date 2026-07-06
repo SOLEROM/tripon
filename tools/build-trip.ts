@@ -7,7 +7,9 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { compileTripDir, TripCompileError } from './compile'
+import { compileTripDir, readTripSource, TripCompileError } from './compile'
+import { ensureHero } from './fetch-hero'
+import { ensureBasemap, geocodeMissing } from './fetch-map'
 
 /**
  * Compile step (decision #5 / chat0 §12):
@@ -45,17 +47,50 @@ try {
     )
   }
 
+  // destination map (home-screen map card): geocoding is opt-in
+  // (TRIPON_GEOCODE=1 — review maps/geocache.json afterwards); the tile fetch
+  // is idempotent and best-effort, so an offline rebuild just reuses the
+  // committed maps/basemap artifact
+  if (process.env.TRIPON_GEOCODE === '1') {
+    await geocodeMissing(tripDir)
+  }
+  await ensureBasemap(tripDir, {
+    // undefined keeps the committed basemap's tile kind; the env only forces
+    // placeholders (air-gapped authoring) — upgrading to real OSM/satellite
+    // tiles is an explicit `npm run fetch-map` decision
+    source:
+      process.env.TRIPON_MAP_PLACEHOLDER === '1' ? 'placeholder' : undefined,
+  })
+  // destination hero photo (home-screen card): same contract as the basemap —
+  // idempotent, best-effort, an offline rebuild reuses the committed artifact
+  if (process.env.TRIPON_MAP_PLACEHOLDER !== '1') {
+    await ensureHero(tripDir)
+  }
+
   console.log(`[build-trip] compiling data/${tripName}`)
   const { trip, assetFiles } = compileTripDir(tripDir)
 
   rmSync(stagingDir, { recursive: true, force: true })
   mkdirSync(stagingDir, { recursive: true })
   writeFileSync(join(stagingDir, 'trip.json'), JSON.stringify(trip, null, 2))
+  // ship the YAML source too — Settings → Trip config edits it on-device.
+  // trip.yaml + checklist.yaml are shipped merged so the editor (and the
+  // on-device override) always sees the complete config.
+  writeFileSync(join(stagingDir, 'trip.yaml'), readTripSource(tripDir))
 
   for (const file of assetFiles) {
     const dest = join(stagingDir, file)
     mkdirSync(join(dest, '..'), { recursive: true })
     cpSync(join(tripDir, file), dest)
+  }
+
+  // the destination-map artifact ships (and precaches) with the package
+  const basemapSrc = join(tripDir, 'maps', 'basemap')
+  if (existsSync(basemapSrc)) {
+    cpSync(basemapSrc, join(stagingDir, 'maps', 'basemap'), {
+      recursive: true,
+    })
+    console.log('[build-trip] staged destination map (maps/basemap)')
   }
   console.log(
     `[build-trip] staged trip.json + ${assetFiles.length} asset file(s)`,

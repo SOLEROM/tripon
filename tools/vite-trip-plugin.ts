@@ -1,7 +1,7 @@
 import { createReadStream, existsSync, statSync } from 'node:fs'
 import { join, normalize, resolve } from 'node:path'
 import type { Plugin } from 'vite'
-import { compileTripDir, TripCompileError } from './compile'
+import { compileTripDir, readTripSource, TripCompileError } from './compile'
 
 /**
  * Dev-mode trip data (stage 0 `run.sh --dev`): serves /trip/trip.json compiled
@@ -21,6 +21,8 @@ const CONTENT_TYPES: Record<string, string> = {
   '.svg': 'image/svg+xml',
   '.gif': 'image/gif',
   '.txt': 'text/plain; charset=utf-8',
+  // the raw config source, editable in Settings → Trip config
+  '.yaml': 'text/yaml; charset=utf-8',
 }
 
 export function tripDevPlugin(tripDir: string): Plugin {
@@ -29,10 +31,11 @@ export function tripDevPlugin(tripDir: string): Plugin {
     name: 'tripon-trip-data',
     apply: 'serve',
     configureServer(server) {
-      server.watcher.add(join(root, 'trip.yaml'))
+      const sourceFiles = [join(root, 'trip.yaml'), join(root, 'checklist.yaml')]
+      for (const f of sourceFiles) server.watcher.add(f)
       server.watcher.on('change', (file) => {
-        if (resolve(file) === join(root, 'trip.yaml')) {
-          server.config.logger.info('trip.yaml changed — reloading')
+        if (sourceFiles.includes(resolve(file))) {
+          server.config.logger.info('trip config changed — reloading')
           server.ws.send({ type: 'full-reload' })
         }
       })
@@ -53,6 +56,23 @@ export function tripDevPlugin(tripDir: string): Plugin {
             res.statusCode = 500
             res.setHeader('Content-Type', 'application/json')
             res.end(JSON.stringify({ error: message }))
+          }
+          return
+        }
+
+        // the editable config source: trip.yaml + checklist.yaml merged, same
+        // document the production build stages into app/public/trip/
+        if (urlPath === '/trip.yaml') {
+          try {
+            res.setHeader('Content-Type', 'text/yaml; charset=utf-8')
+            res.setHeader('Cache-Control', 'no-store')
+            res.end(readTripSource(root))
+          } catch (e) {
+            const message =
+              e instanceof TripCompileError ? e.message : String(e)
+            server.config.logger.error(`[trip-data] ${message}`)
+            res.statusCode = 500
+            res.end(message)
           }
           return
         }

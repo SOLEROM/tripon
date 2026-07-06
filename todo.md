@@ -1,4 +1,12 @@
 
+cluade.md and the process to add new trip
+
+option to selectd which data folder we now in.
+
+
+config yaml on app edit screen
+
+
 generated daily checklist
 
 
@@ -28,3 +36,8 @@ This turns every trip into a better template for the next trip or for friends.
 ## 
 Smart Import / Trip Compiler Assistant
 Drop PDFs, booking emails, screenshots, and rough notes into the trip folder; the compiler generates trip.yaml stubs and flags uncertain fields.
+
+
+## 
+
+export mode
