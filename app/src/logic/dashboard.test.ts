@@ -1,7 +1,8 @@
-import { dirname, join, resolve } from 'node:path'
+import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { compileTripDir } from '../../../tools/compile'
+import { DEFAULT_TRIP, resolveTripDir } from '../../../tools/tripDir'
 import type { Transfer } from '../schema/trip'
 import {
   activeChecklistPhase,
@@ -21,7 +22,7 @@ import {
 } from './dashboard'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
-const { trip } = compileTripDir(join(repoRoot, 'data', 'thailand-family-2026'))
+const { trip } = compileTripDir(resolveTripDir(repoRoot, DEFAULT_TRIP))
 
 /** local-time Date from 'YYYY-MM-DDTHH:MM' without timezone parsing pitfalls */
 function at(s: string): Date {

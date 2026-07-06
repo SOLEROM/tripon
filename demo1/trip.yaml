@@ -3,7 +3,7 @@
 schemaVersion: 1
 
 trip:
-  id: thailand-family-2026
+  id: demo1
   name: "Thailand Family 2026"
   destination: Thailand
   startDate: "2026-08-04"

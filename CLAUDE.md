@@ -18,7 +18,9 @@ Stages 0–5 of `design/plan2.md` (the authoritative staged plan, with its decis
 ./run.sh --build-only     # compile + build only → dist/
 ./run.sh --sync-only      # only the sync relay (:8787)
 ./run.sh --https-setup    # one-time mkcert cert into certs/ (real PWA install needs HTTPS)
-TRIP=<name> ./run.sh …    # select another package under data/ (default: thailand-family-2026)
+./run.sh --trip <name> …  # build/run a real trip package under data/<name>
+                          # (default with no --trip: the committed demo1 template
+                          #  at the repo root; TRIP=<name> still works too)
 
 npm test                  # unit tests (vitest run)
 npx vitest run app/src/logic/dashboard.test.ts   # single test file
@@ -41,7 +43,7 @@ npm run fetch-hero -- --trip=<name> [--force] [--query="…"]
 
 Three layers, separated on purpose (every stage preserved this):
 
-- **Data layer** — `data/<trip>/`: `trip.yaml` + `documents/`, `tickets/`, `maps/`, `images/`. Admin-authored, never edited by the app.
+- **Data layer** — a trip package: `trip.yaml` + `documents/`, `tickets/`, `maps/`, `images/`. Admin-authored, never edited by the app. The committed demo/template package is `demo1/` at the repo root (the default `./run.sh` target). Real trips live under `data/<trip>/`, which is **gitignored** — packages bundle personal documents that must never be committed. A trip is selected by name (`--trip <name>` / `TRIP`); `tools/tripDir.ts` (`resolveTripDir` + `DEFAULT_TRIP`) maps the name to its folder — `data/<name>` if present, else `<repo-root>/<name>` for the demo. Nothing hardcodes a package path.
 - **Compile step** — `tools/`: `build-trip.ts` → `compile.ts` parses YAML, validates with Zod, emits canonical `trip.json` + trip-specific PWA manifest (name/icon injected via env into `vite.config.ts`). Schema errors fail the build. `vite-trip-plugin.ts` serves `data/$TRIP` live in dev so there is no compile step while iterating.
 - **App layer** — `app/src/`: trip-agnostic React + TS template. Trip content arrives only as compiled `trip.json`.
 
@@ -89,8 +91,8 @@ Pragmatic, not ceremonial (plan2): unit tests cover the things that can silently
 
 ## Authoring a new trip (the repeatable loop)
 
-1. Copy `data/thailand-family-2026/` → `data/<your-trip>/`, edit `trip.yaml` (delete the copied `maps/basemap/` + `maps/geocache.json` — they belong to the old destination).
+1. Copy `demo1/` → `data/<your-trip>/`, edit `trip.yaml` (delete the copied `maps/basemap/` + `maps/geocache.json` — they belong to the old destination). `data/` is gitignored, so the real package stays out of git.
 2. Drop files into `documents/`/`tickets/`/`maps/`/`images/` and reference them in the `documents:` section (`isTicket: true` → full-screen QR viewer).
 3. Give activities `coords: { lat: …, lng: … }` where you know them, or run `npm run fetch-map -- --trip=<your-trip> --geocode` once (online) and review `maps/geocache.json`; anything still missing can be placed later in-app. The first online build fetches the map tiles — commit `maps/basemap/` with the package.
-4. `TRIP=<your-trip> ./run.sh --dev` while editing (schema errors show in terminal + browser).
-5. `TRIP=<your-trip> ./run.sh` → already-installed phones auto-update next time they open the app on home Wi-Fi; new phones onboard via the printed QR.
+4. `./run.sh --trip <your-trip> --dev` while editing (schema errors show in terminal + browser).
+5. `./run.sh --trip <your-trip>` → already-installed phones auto-update next time they open the app on home Wi-Fi; new phones onboard via the printed QR.

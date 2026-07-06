@@ -16,7 +16,7 @@ import {
 } from './peerSync'
 
 const NOW = 1_754_000_000_000
-const TRIP = 'thailand-family-2026'
+const TRIP = 'demo1'
 
 function change(over: Partial<ChangeRecord> = {}): ChangeRecord {
   return {

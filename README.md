@@ -8,7 +8,7 @@ installable offline PWA named after the trip. Built per `plan2.md` (stages 0–5
 
 ```bash
 npm install
-./run.sh --dev        # dev server, hot-reloads data/thailand-family-2026
+./run.sh --dev        # dev server, hot-reloads the demo1 template (repo root)
 ./run.sh              # compile + build + serve the installable PWA on the LAN
                       # (also starts the sync relay on :8787)
 ```
@@ -66,9 +66,11 @@ etc.). Unit and E2E tests use the same override.
 
 ## The authoring loop (repeatable flow per trip)
 
-1. Copy `data/thailand-family-2026/` to `data/<your-trip>/` and edit `trip.yaml`
+1. Copy `demo1/` to `data/<your-trip>/` and edit `trip.yaml`
    (delete the copied `maps/basemap/` and `maps/geocache.json` — they map the
-   old destination).
+   old destination). `data/` is gitignored — real trip packages hold personal
+   documents and must never be committed. Build/run it with
+   `./run.sh --trip <your-trip>`.
 2. Drop files into `documents/`, `tickets/`, `maps/`, `images/` and reference
    them from the `documents:` section (categories: flights, transport, hotels,
    car-rental, attractions, restaurants, insurance, medical, maps, tickets,

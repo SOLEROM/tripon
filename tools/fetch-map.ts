@@ -8,6 +8,7 @@ import {
 } from 'node:fs'
 import { join } from 'node:path'
 import { crc32, deflateSync } from 'node:zlib'
+import { DEFAULT_TRIP, resolveTripDir } from './tripDir'
 import {
   normalizeLocationKey,
   planBasemap,
@@ -428,14 +429,16 @@ if (isCliRun) {
   const tripName =
     argv.map((a) => a.match(/^(?:--)?trip=(.+)$/)?.[1]).find(Boolean) ??
     process.env.TRIP ??
-    'thailand-family-2026'
+    DEFAULT_TRIP
   if (!/^[a-z0-9][a-z0-9-]*$/.test(tripName)) {
     console.error(`[fetch-map] invalid trip name "${tripName}"`)
     process.exit(1)
   }
-  const tripDir = join(import.meta.dirname, '..', 'data', tripName)
+  const tripDir = resolveTripDir(join(import.meta.dirname, '..'), tripName)
   if (!existsSync(tripDir)) {
-    console.error(`[fetch-map] no trip package at data/${tripName}`)
+    console.error(
+      `[fetch-map] no trip package "${tripName}" (data/${tripName} or ${tripName})`,
+    )
     process.exit(1)
   }
   const flags = new Set(argv.filter((a) => a.startsWith('--')))

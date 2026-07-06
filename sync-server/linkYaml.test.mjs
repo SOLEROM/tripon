@@ -6,7 +6,7 @@ const ID_A = 'link-aaaaaaaa-1111-4222-8333-444455556666'
 const ID_B = 'link-bbbbbbbb-1111-4222-8333-444455556666'
 
 const YAML = `trip:
-  id: thailand-family-2026
+  id: demo1
 # keep this comment
 links:
   - title: Israeli embassy in Bangkok

@@ -61,10 +61,10 @@ In scope:
 * **Day-by-day itinerary**: flat read-only list, tap a day for its activities.
 * PWA basics via `vite-plugin-pwa`: manifest, service worker precaching app shell +
   trip data, installable, works in airplane mode.
-* **`run.sh --dev`**: wraps `vite dev`, loads `data/thailand-family-2026/` directly with
+* **`run.sh --dev`**: wraps `vite dev`, loads `demo1/` directly with
   hot reload, no compile step. `run.sh` (no flag) = compile + build + serve the static
-  output on the LAN for phone install.
-* **`data/thailand-family-2026/trip.yaml`**: mock fixture — family of 4, 10 days,
+  output on the LAN for phone install. `--trip <name>` targets a real trip under gitignored `data/<name>`.
+* **`demo1/trip.yaml`**: mock fixture — family of 4, 10 days,
   flights in/out, two city stops, an island stop, mixed activity types. Default dev
   fixture and the sample for the "done when" check; also the round-trip fixture for
   compile-step unit tests.

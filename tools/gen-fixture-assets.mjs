@@ -1,5 +1,5 @@
 import { deflateSync, crc32 } from 'node:zlib'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import QRCode from 'qrcode'
 
@@ -11,7 +11,20 @@ import QRCode from 'qrcode'
  */
 
 const repoRoot = resolve(import.meta.dirname, '..')
-const tripDir = join(repoRoot, 'data', 'thailand-family-2026')
+
+// The trip package dir is derived from a param, never hardcoded: default demo1
+// (committed template at the repo root), or --trip=<name>/TRIP for a real trip
+// under data/<name> (data/ is gitignored). Mirrors tools/tripDir.ts, which the
+// tsx-run tools import — this generator is plain .mjs so it can't import it.
+const tripName =
+  process.argv
+    .slice(2)
+    .map((a) => a.match(/^(?:--)?trip=(.+)$/)?.[1])
+    .find(Boolean) ??
+  process.env.TRIP ??
+  'demo1'
+const inData = join(repoRoot, 'data', tripName)
+const tripDir = existsSync(inData) ? inData : join(repoRoot, tripName)
 
 function write(path, data) {
   mkdirSync(dirname(path), { recursive: true })

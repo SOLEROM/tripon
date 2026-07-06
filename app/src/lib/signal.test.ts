@@ -20,7 +20,7 @@ const SDP = [
 describe('signal codec', () => {
   const offer: SignalPayload = {
     v: 1,
-    tripId: 'thailand-family-2026',
+    tripId: 'demo1',
     kind: 'offer',
     sdp: SDP,
   }

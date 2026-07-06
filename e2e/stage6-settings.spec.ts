@@ -7,7 +7,7 @@ import { nav, openApp } from './helpers'
 
 const EDITED_YAML = `schemaVersion: 1
 trip:
-  id: thailand-family-2026
+  id: demo1
   name: "Edited On The Go"
   startDate: "2026-08-04"
   endDate: "2026-08-05"
@@ -91,7 +91,7 @@ test('settings page: topic tree, device identity and sync-panel move', async ({
   await expect(page.getByTestId('sync-token')).toBeVisible()
   await page.getByTestId('topic-about').locator('summary').click()
   await expect(page.getByTestId('settings-about')).toContainText(
-    'thailand-family-2026',
+    'demo1',
   )
   await expect(page.getByTestId('settings-about')).toContainText(
     'Bundled with this build',
@@ -204,7 +204,7 @@ test('trip config form: field edits, list ops, inline errors, apply', async ({
   await page.getByTestId('field-trip-id').blur()
   await expect(page.getByTestId('config-apply')).toBeDisabled()
   await expect(page.locator('.field-error')).toContainText('slug')
-  await page.getByTestId('field-trip-id').fill('thailand-family-2026')
+  await page.getByTestId('field-trip-id').fill('demo1')
   await page.getByTestId('field-trip-id').blur()
 
   // apply → the app restarts on the edited config

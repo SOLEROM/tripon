@@ -62,7 +62,7 @@ describe('isValidSequence', () => {
 })
 
 describe('hashPattern / verifyPattern', () => {
-  const trip = 'thailand-family-2026'
+  const trip = 'demo1'
 
   it('is deterministic and 64 hex chars', () => {
     const h = hashPattern(trip, [0, 1, 2, 5])

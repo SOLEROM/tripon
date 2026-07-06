@@ -1,0 +1,4 @@
+# Real trip packages go here as data/<trip-name>/ (see CLAUDE.md).
+# This whole folder is gitignored: trip packages bundle personal documents and
+# must never be committed or uploaded. The committed demo/template lives at the
+# repo root as demo1/. This .gitkeep just preserves the folder in a fresh clone.

@@ -12,6 +12,7 @@ import {
   HERO_MANIFEST_FILE,
   type HeroManifest,
 } from './compile'
+import { DEFAULT_TRIP, resolveTripDir } from './tripDir'
 
 /**
  * Hero-photo fetcher for a trip package (runs with the map fetch inside the
@@ -319,14 +320,16 @@ if (isCliRun) {
   const tripName =
     argv.map((a) => a.match(/^(?:--)?trip=(.+)$/)?.[1]).find(Boolean) ??
     process.env.TRIP ??
-    'thailand-family-2026'
+    DEFAULT_TRIP
   if (!/^[a-z0-9][a-z0-9-]*$/.test(tripName)) {
     console.error(`[fetch-hero] invalid trip name "${tripName}"`)
     process.exit(1)
   }
-  const tripDir = join(import.meta.dirname, '..', 'data', tripName)
+  const tripDir = resolveTripDir(join(import.meta.dirname, '..'), tripName)
   if (!existsSync(tripDir)) {
-    console.error(`[fetch-hero] no trip package at data/${tripName}`)
+    console.error(
+      `[fetch-hero] no trip package "${tripName}" (data/${tripName} or ${tripName})`,
+    )
     process.exit(1)
   }
   const query = argv

@@ -36,9 +36,9 @@ In scope:
   no build/deploy/phone install needed to iterate. Wraps the dev server of whatever
   framework stage 0 picks (e.g. `vite dev` / `next dev` under the hood); `run.sh` without
   `--dev` is reserved for the real build-and-serve-for-install path from stage 0's compile
-  script. Dev mode loads trip data straight from `data/thailand-family-2026/` (see below)
+  script. Dev mode loads trip data straight from `demo1/` (see below)
   without requiring a full compile step, so edits to mock data hot-reload.
-* **`data/` folder with mock trip**: `data/thailand-family-2026/trip.json` — Thailand
+* **`demo1/` mock trip package** (repo root; real trips live under gitignored `data/`): `demo1/trip.json` — Thailand
   trip, family of 4 (2 adults + 2 kids), 10 days. Enough days/activities/variety (flights
   in/out, a couple of city stops, an island stop, mixed activity types) to meaningfully
   exercise the dashboard's "current day / next activity" logic and the itinerary list

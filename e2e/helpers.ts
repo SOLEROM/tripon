@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test'
 
 export const RELAY_URL = 'http://localhost:8798'
-export const TRIP_ID = 'thailand-family-2026'
+export const TRIP_ID = 'demo1'
 
 /** Bottom-nav navigation, scoped to the nav landmark so dashboard cards
  *  linking to the same routes can never shadow it. */

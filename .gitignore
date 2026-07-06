@@ -17,5 +17,7 @@ sync-server/*.db-journal
 .DS_Store
 .gstack/
 ref/
-/data/thailand-family-2026/
-/data/thailand-family-2026/*
+# Real trip packages hold personal documents — never commit/upload them.
+# The committed demo/template package lives at the repo root (demo1/).
+/data/*
+!/data/.gitkeep

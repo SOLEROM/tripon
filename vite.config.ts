@@ -3,12 +3,14 @@ import { resolve } from 'node:path'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { DEFAULT_TRIP, resolveTripDir } from './tools/tripDir'
 import { tripDevPlugin } from './tools/vite-trip-plugin'
 
 // One compiled PWA per trip: tools/build-trip.ts injects the trip's name/id
 // via env so the manifest is trip-specific (chat0 §12). Dev mode uses a
-// generic dev identity and serves data/$TRIP live via tripDevPlugin.
-const tripName = process.env.TRIP ?? 'thailand-family-2026'
+// generic dev identity and serves the resolved trip package live via
+// tripDevPlugin (demo1 at the repo root, or data/$TRIP for a real trip).
+const tripName = process.env.TRIP ?? DEFAULT_TRIP
 const manifestName = process.env.TRIP_NAME ?? 'TripOn (dev)'
 
 // Real PWA installs need a secure origin; run.sh sets TRIPON_HTTPS=1 when
@@ -36,7 +38,7 @@ export default defineConfig({
   preview: { host: true, https },
   plugins: [
     react(),
-    tripDevPlugin(resolve(__dirname, 'data', tripName)),
+    tripDevPlugin(resolveTripDir(__dirname, tripName)),
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['icons/icon-192.png', 'icons/icon-512.png', 'favicon.svg'],

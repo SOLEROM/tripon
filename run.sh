@@ -1,19 +1,41 @@
 #!/usr/bin/env bash
 # TripOn runner.
-#   ./run.sh --dev          dev server (hot reload, loads data/$TRIP live, no compile)
 #   ./run.sh                compile + build + serve the installable PWA on the LAN
 #                           (also starts the stage-5 sync relay alongside)
+#   ./run.sh --dev          dev server (hot reload, loads the trip live, no compile)
 #   ./run.sh --build-only   compile + build only (output in dist/)
 #   ./run.sh --sync-only    run only the sync relay
 #   ./run.sh --https-setup  one-time mkcert setup so phones get a real PWA install
-# TRIP=<name> selects the trip package under data/ (default: thailand-family-2026)
+#
+# Every mode targets the committed demo1 template at the repo root by default.
+# Pass --trip <name> (or --trip=<name>, or TRIP=<name>) to target a real trip
+# package under data/<name> instead — data/ is gitignored, it holds personal
+# documents that must never be committed.
+#   ./run.sh --trip thailand2026
+#   ./run.sh --trip thailand2026 --dev
 set -euo pipefail
 cd "$(dirname "$0")"
 
-TRIP="${TRIP:-thailand-family-2026}"
+# --trip <name> may appear anywhere; strip it out, keep the mode flag in $@.
+TRIP="${TRIP:-demo1}"
+ARGS=()
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --trip) TRIP="${2:-}"; shift 2 ;;
+    --trip=*) TRIP="${1#--trip=}"; shift ;;
+    *) ARGS+=("$1"); shift ;;
+  esac
+done
+if [[ ${#ARGS[@]} -gt 0 ]]; then set -- "${ARGS[@]}"; else set --; fi
 export TRIP
-# lets the sync relay write family-added tasks back into data/$TRIP/checklist.yaml
-export SYNC_TRIP_DIR="data/$TRIP"
+
+# The package dir the sync relay writes back into: real trips live under
+# data/<name> (gitignored); the demo1 template lives at the repo root.
+if [[ -d "data/$TRIP" ]]; then
+  export SYNC_TRIP_DIR="data/$TRIP"
+else
+  export SYNC_TRIP_DIR="$TRIP"
+fi
 
 # HTTPS is required for a real PWA install (standalone window + offline);
 # ./run.sh --https-setup creates certs/. Env-gated (TRIPON_HTTPS) rather than
@@ -81,7 +103,7 @@ case "${1:-}" in
     npm run preview -- --host --port "${PORT:-4173}"
     ;;
   *)
-    grep '^#' "$0" | head -9
+    awk '/^#/{print; next} {exit}' "$0"
     exit 1
     ;;
 esac

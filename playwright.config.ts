@@ -21,7 +21,7 @@ export default defineConfig({
   webServer: [
     {
       command:
-        'npm run build-trip -- --trip=thailand-family-2026 && npm run preview -- --port 4273 --strictPort',
+        'npm run build-trip -- --trip=demo1 && npm run preview -- --port 4273 --strictPort',
       url: 'http://localhost:4273',
       reuseExistingServer: true,
       timeout: 240_000,
@@ -30,7 +30,7 @@ export default defineConfig({
       // fresh scratch copy of the package each run: upload + write-back tests
       // exercise the real file paths without touching data/
       command:
-        'rm -rf .e2e-relay-pkg && mkdir -p .e2e-relay-pkg && cp -r data/thailand-family-2026/. .e2e-relay-pkg/ && ' +
+        'rm -rf .e2e-relay-pkg && mkdir -p .e2e-relay-pkg && cp -r demo1/. .e2e-relay-pkg/ && ' +
         'node sync-server/server.mjs --port=8798 --db=:memory: --trip-dir=.e2e-relay-pkg',
       url: 'http://localhost:8798/health',
       reuseExistingServer: false,

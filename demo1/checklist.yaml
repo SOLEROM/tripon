@@ -1,0 +1,56 @@
+# Family checklist for this trip. Admin-authored seed tasks live here;
+# tasks added from the app are appended by the sync relay, so they survive
+# rebuilds. Compiled together with trip.yaml into the same trip.json.
+checklist:
+  - id: check-passports
+    title: "Check passport validity (6+ months)"
+    phase: before
+    due: "2026-07-20"
+    owner: Yossi
+  - id: travel-insurance
+    title: "Buy family travel insurance"
+    phase: before
+    due: "2026-07-25"
+    owner: Michal
+    url: "https://www.example-insurance.com"
+  - id: book-elephant-park
+    title: "Reserve Elephant Nature Park family visit"
+    phase: before
+    due: "2026-07-15"
+    owner: Michal
+    itemId: elephant-sanctuary
+  - id: online-checkin-out
+    title: "Online check-in LY081"
+    description: "צ'ק-אין נפתח 24 שעות לפני הטיסה"
+    phase: before
+    due: "2026-08-03"
+    owner: Yossi
+    itemId: flight-tlv-bkk
+    documentId: ticket-flight-tlv-bkk
+  - id: install-app-phones
+    title: "Install trip app on all 4 phones"
+    phase: before
+    due: "2026-08-02"
+  - id: pack-medicine
+    title: "Pack medicine bag + kids fever syrup"
+    phase: before
+    due: "2026-08-03"
+    owner: Michal
+  - id: confirm-cooking-class
+    title: "Reconfirm cooking class pickup time"
+    phase: during
+    due: "2026-08-08"
+    itemId: cooking-class
+  - id: buy-ferry-snacks
+    title: "Buy snacks + water for ferry day"
+    phase: during
+    due: "2026-08-09"
+  - id: online-checkin-return
+    title: "Online check-in LY082 home"
+    phase: during
+    due: "2026-08-12"
+    owner: Yossi
+    itemId: flight-bkk-tlv
+  - id: charge-powerbanks
+    title: "Charge power banks before travel days"
+    phase: during

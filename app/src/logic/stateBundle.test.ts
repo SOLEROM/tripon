@@ -224,7 +224,7 @@ describe('bundle serialize/parse', () => {
 
   it('round-trips a bundle', () => {
     const bundle = buildBundle({
-      tripId: 'thailand-family-2026',
+      tripId: 'demo1',
       exportedAt: NOW,
       deviceId: 'dev-a',
       deviceName: 'Abba',
@@ -234,7 +234,7 @@ describe('bundle serialize/parse', () => {
     const parsed = parseBundle(serializeBundle(bundle), NOW)
     expect(parsed.ok).toBe(true)
     if (!parsed.ok) return
-    expect(parsed.bundle.tripId).toBe('thailand-family-2026')
+    expect(parsed.bundle.tripId).toBe('demo1')
     expect(parsed.bundle.catchUp).toHaveLength(2)
     expect(parsed.bundle.pending).toHaveLength(1)
     expect(parsed.bundle.pending[0].changeId).toBe('real-1')

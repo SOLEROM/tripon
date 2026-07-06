@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "zoom": 7,
+  "tileSize": 256,
+  "minX": 97,
+  "maxX": 101,
+  "minY": 56,
+  "maxY": 61,
+  "attribution": "Imagery © Esri, Maxar, Earthstar Geographics",
+  "source": "satellite",
+  "ext": "jpg",
+  "placeholder": false
+}

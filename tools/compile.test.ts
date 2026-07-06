@@ -5,14 +5,15 @@ import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it } from 'vitest'
 import { tripSchema } from '../app/src/schema/trip'
 import { compileTripDir, readTripSource, TripCompileError } from './compile'
+import { DEFAULT_TRIP, resolveTripDir } from './tripDir'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const fixtureDir = join(repoRoot, 'data', 'thailand-family-2026')
+const fixtureDir = resolveTripDir(repoRoot, DEFAULT_TRIP)
 
 describe('compile: fixture round-trip', () => {
   it('compiles the Thailand fixture and re-validates its own output', () => {
     const { trip, assetFiles } = compileTripDir(fixtureDir)
-    expect(trip.trip.id).toBe('thailand-family-2026')
+    expect(trip.trip.id).toBe('demo1')
     expect(trip.days).toHaveLength(10)
     expect(trip.trip.members).toHaveLength(4)
     // every document plus the baked-in hero photo artifact

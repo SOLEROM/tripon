@@ -293,7 +293,7 @@ export function parseBundle(text: string, now: number): ParsedBundle {
   }
 }
 
-/** e.g. tripon-sync-thailand-family-2026-2026-08-06.json */
+/** e.g. tripon-sync-demo1-2026-08-06.json */
 export function bundleFileName(tripId: string, exportedAt: number): string {
   const day = new Date(exportedAt).toISOString().slice(0, 10)
   return `tripon-sync-${tripId}-${day}.json`

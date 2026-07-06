@@ -10,6 +10,7 @@ import { join, resolve } from 'node:path'
 import { compileTripDir, readTripSource, TripCompileError } from './compile'
 import { ensureHero } from './fetch-hero'
 import { ensureBasemap, geocodeMissing } from './fetch-map'
+import { DEFAULT_TRIP, resolveTripDir } from './tripDir'
 
 /**
  * Compile step (decision #5 / chat0 §12):
@@ -25,25 +26,26 @@ function parseTripArg(argv: string[]): string {
     const m = a.match(/^(?:--)?trip=(.+)$/)
     if (m) return m[1]
   }
-  return process.env.TRIP ?? 'thailand-family-2026'
+  return process.env.TRIP ?? DEFAULT_TRIP
 }
 
 const repoRoot = resolve(import.meta.dirname, '..')
 const tripName = parseTripArg(process.argv.slice(2))
-// the trip name becomes a path segment under data/ — never let it traverse
+// the trip name becomes a path segment — never let it traverse
 if (!TRIP_NAME_RE.test(tripName)) {
   console.error(
     `\n[build-trip] BUILD FAILED\n  invalid trip name "${tripName}" — use lowercase letters, digits and hyphens only\n`,
   )
   process.exit(1)
 }
-const tripDir = join(repoRoot, 'data', tripName)
+// real trips live under data/ (gitignored); the demo1 template at the repo root
+const tripDir = resolveTripDir(repoRoot, tripName)
 const stagingDir = join(repoRoot, 'app', 'public', 'trip')
 
 try {
   if (!existsSync(tripDir)) {
     throw new TripCompileError(
-      `no trip package at data/${tripName} — available trips live under data/`,
+      `no trip package "${tripName}" — looked in data/${tripName}/ and ${tripName}/`,
     )
   }
 
@@ -67,7 +69,7 @@ try {
     await ensureHero(tripDir)
   }
 
-  console.log(`[build-trip] compiling data/${tripName}`)
+  console.log(`[build-trip] compiling ${tripName} (${tripDir})`)
   const { trip, assetFiles } = compileTripDir(tripDir)
 
   rmSync(stagingDir, { recursive: true, force: true })
