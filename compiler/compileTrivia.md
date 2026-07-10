@@ -8,7 +8,8 @@ day of the trip (plus a fallback pool) and drop them where the compiler picks th
 This runs after the itinerary already exists — you are adding trivia to a package whose
 `trip.yaml` (and usually `checklist.yaml`) is already authored and compiles cleanly. If you are
 building a package from raw materials first, do that with `compiler/compilePrompt.md`, then come
-here. (`compiler/compiler.run <trip-data-folder>` runs both prompts back to back automatically.)
+here. (`compiler/run.unattended <trip-data-folder>` — or `compiler/run.md` in an interactive
+session — runs both prompts back to back automatically.)
 
 ---
 

@@ -16,7 +16,7 @@
 #
 # A trip dir with raw material (booking PDFs, planning docs, …) but no
 # trip.yaml yet hasn't been authored into a package — run the compiler first:
-#   compiler/compiler.run data/thailand2026
+#   compiler/run.unattended data/thailand2026
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -73,7 +73,7 @@ require_trip_yaml() {
   else
     echo "[run.sh] no trip package \"$TRIP\" — looked in data/$TRIP/ and $TRIP/"
   fi
-  echo "[run.sh] author it first: compiler/compiler.run $SYNC_TRIP_DIR"
+  echo "[run.sh] author it first: compiler/run.unattended $SYNC_TRIP_DIR"
   echo "[run.sh] (raw docs -> trip.yaml + checklist.yaml + documents/ + trivia/; see"
   echo "[run.sh] compiler/compilePrompt.md and compiler/compileTrivia.md for the workflow)."
   echo

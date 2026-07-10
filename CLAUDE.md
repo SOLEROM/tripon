@@ -22,12 +22,15 @@ Stages 0–5 of `design/plan2.md` (the authoritative staged plan, with its decis
                           # (default with no --trip: the committed demo1 template
                           #  at the repo root; TRIP=<name> still works too)
 
-compiler/compiler.run data/<name>
+compiler/run.unattended data/<name>
                           # turn a folder of raw trip material (booking PDFs,
                           # planning doc, spreadsheets, …) under data/<name> into
                           # a compilable trip.yaml + checklist.yaml + trivia/
                           # package — runs compiler/compile*.md in order as a
                           # headless Claude Code agent; see compiler/compilePrompt.md
+                          # (interactive alternative that can ask you questions
+                          #  instead of just logging them: open Claude Code and
+                          #  say "run @compiler/run for data/<name>", see compiler/run.md)
 
 npm test                  # unit tests (vitest run)
 npx vitest run app/src/logic/dashboard.test.ts   # single test file
@@ -102,12 +105,15 @@ Pragmatic, not ceremonial (plan2): unit tests cover the things that can silently
 
 **From raw material** (booking PDFs, a planning doc, a Google Drive dump, spreadsheets — whatever
 the admin has): drop it all under `data/<your-trip>/` (gitignored) and run the compiler pipeline —
-`compiler/compiler.run data/<your-trip>`. It runs every `compiler/compile*.md` prompt in order
+`compiler/run.unattended data/<your-trip>`. It runs every `compiler/compile*.md` prompt in order
 against that folder as a headless Claude Code agent (`claude -p`): `compilePrompt.md` extracts the
 raw material into `trip.yaml` + `checklist.yaml` + organized `documents/`/`tickets/`/`sources/`,
 then `compileTrivia.md` adds `trivia/` on top of the itinerary it produced. Each stage writes a
-report of what it did and what still needs a human decision. `compiler/` (the prompts + the
-runner) is committed — it holds no trip data, only the instructions for producing one.
+report of what it did and what still needs a human decision. Prefer to be asked about ambiguities
+instead of just reading about them afterward? Open Claude Code interactively and say "run
+@compiler/run for data/<your-trip>" — `compiler/run.md` runs the same stages in this conversation
+instead of a headless subprocess, so it can actually ask you. `compiler/` (the prompts + both
+runners) is committed — it holds no trip data, only the instructions for producing one.
 
 **From scratch / hand-editing** (or to touch up what the compiler produced):
 

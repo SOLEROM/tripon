@@ -12,10 +12,11 @@ free-text notes — in any language (Hebrew is common). Assume nothing about its
 Your deliverable is the folder itself, restructured into a package, plus a short report of what
 you did and what still needs a human decision.
 
-(Normally you are one stage of `compiler/compiler.run <trip-data-folder>`, which runs this prompt
-and then `compiler/compileTrivia.md` back to back and tells you the concrete folder to use. If
-you're reading this standalone instead, the folder is whatever `data/<trip-name>/` the admin
-pointed you at.)
+(Normally you are one stage of `compiler/run.unattended <trip-data-folder>` — or, in an
+interactive session, `compiler/run.md` — either of which runs this prompt and then
+`compiler/compileTrivia.md` back to back and tells you the concrete folder to use. If you're
+reading this standalone instead, the folder is whatever `data/<trip-name>/` the admin pointed you
+at.)
 
 ---
 

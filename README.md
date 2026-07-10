@@ -64,7 +64,30 @@ The fixture has fixed 2026 dates. Append `?now=2026-08-06T10:00` to the URL to
 freeze the in-app clock and demo any trip phase ("day 3 of 10", next flight,
 etc.). Unit and E2E tests use the same override.
 
-## The authoring loop (repeatable flow per trip)
+## Preparing trip data
+
+There are two ways to turn raw trip material into a package under `data/<your-trip>/`.
+
+**From raw material** (booking PDFs, a planning doc, a Google Drive dump,
+spreadsheets — whatever you have): drop it all under `data/<your-trip>/`
+(gitignored) and run the compiler pipeline, which extracts it into
+`trip.yaml` + `checklist.yaml` + organized `documents/`/`tickets/`/`sources/`,
+then generates `trivia/` on top of the itinerary it produced. Two ways to run
+it:
+
+- **Unattended** — `compiler/run.unattended data/<your-trip>`. Runs headless
+  (`claude -p`) end to end with no back-and-forth; anything ambiguous gets
+  logged to `data/<your-trip>/REPORT.md` for you to review afterward instead
+  of asked about.
+- **Interactive** — open Claude Code and say "run @compiler/run for
+  `data/<your-trip>`". Runs the same stages (`compiler/run.md`) inline in the
+  conversation instead of a subprocess, so it can actually ask you when it
+  hits a genuine ambiguity.
+
+Either way, review the report, then continue from step 3 below (coords/hero,
+dev loop, deploy).
+
+**From scratch / hand-editing** (or to touch up what the compiler produced):
 
 1. Copy `demo1/` to `data/<your-trip>/` and edit `trip.yaml`
    (delete the copied `maps/basemap/` and `maps/geocache.json` — they map the
