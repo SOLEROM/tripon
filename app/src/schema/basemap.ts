@@ -26,7 +26,7 @@ export const basemapSchema = z
     attribution: z.string(),
     /** which tile provider generated the artifact (absent in pre-satellite
      *  artifacts, where `placeholder` was the only distinction) */
-    source: z.enum(['osm', 'satellite', 'placeholder']).optional(),
+    source: z.enum(['osm', 'street', 'satellite', 'placeholder']).optional(),
     /** tile file extension — satellite imagery comes as JPEG, the rest PNG */
     ext: z.enum(['png', 'jpg']).default('png'),
     /** true when the tiles are generated offline placeholders, not fetched */

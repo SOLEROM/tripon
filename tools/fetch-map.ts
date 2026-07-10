@@ -30,14 +30,19 @@ import { compileTripDir, GEOCACHE_FILE, readGeocache } from './compile'
  * half). Idempotent and best-effort — a build with no internet keeps whatever
  * basemap the package already has and never fails.
  *
- *   npm run fetch-map -- --trip=<name> [--geocode] [--satellite] [--placeholder] [--force]
+ *   npm run fetch-map -- --trip=<name> [--geocode] [--street] [--osm] [--satellite] [--placeholder] [--force]
  *
  * - Downloads the tiles covering all located activities into
  *   data/<trip>/maps/basemap/tiles/<z>/<x>/<y>.<ext> and writes map.json next
  *   to them. The artifact is part of the package: commit it, and every
  *   rebuild (and airplane-mode phone) reuses it without touching the network.
- * - The default source is OpenStreetMap's street tiles; --satellite fetches
- *   Esri World Imagery instead (JPEG tiles, same grid).
+ * - The default source for a NEW basemap is Esri's World Street Map
+ *   (--street); an existing artifact keeps its committed kind. --satellite
+ *   fetches Esri World Imagery (JPEG tiles, same grid). --osm fetches
+ *   OpenStreetMap's own tile server — beware: tile.openstreetmap.org blocks
+ *   non-browser clients from many networks and serves its "Access blocked"
+ *   tile with HTTP 200 (osm.wiki/Blocked), so blocked runs are detected by
+ *   content (identical tiles) and abort without writing anything.
  * - --geocode resolves activity `location` texts that still have no coords
  *   via Nominatim into maps/geocache.json (1 req/s per their usage policy);
  *   the compiler then fills those activities' coords from the cache. Always
@@ -50,7 +55,7 @@ import { compileTripDir, GEOCACHE_FILE, readGeocache } from './compile'
 export const BASEMAP_DIR = 'maps/basemap'
 export const BASEMAP_FILE = `${BASEMAP_DIR}/map.json`
 
-export type TileSource = 'osm' | 'satellite' | 'placeholder'
+export type TileSource = 'osm' | 'street' | 'satellite' | 'placeholder'
 
 const TILE_SOURCES: Record<
   TileSource,
@@ -65,6 +70,13 @@ const TILE_SOURCES: Record<
     ext: 'png',
     attribution: '© OpenStreetMap contributors',
     url: (z, x, y) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`,
+  },
+  street: {
+    ext: 'jpg',
+    attribution: '© Esri, HERE, Garmin, OpenStreetMap contributors',
+    // note the {z}/{y}/{x} path order — Esri, not OSM
+    url: (z, x, y) =>
+      `https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/${z}/${y}/${x}`,
   },
   satellite: {
     ext: 'jpg',
@@ -281,6 +293,10 @@ export type EnsureResult =
   | { status: 'up-to-date'; basemap: Basemap }
   | { status: 'written'; basemap: Basemap; fetched: number }
   | { status: 'incomplete'; missing: number }
+  /** the tile server answered every request with the same bytes — it is
+   *  serving an "Access blocked" error tile (OSM does this with HTTP 200);
+   *  nothing was written */
+  | { status: 'blocked' }
 
 /** Make data/<trip>/maps/basemap match the trip's located activities.
  *  Never throws for network trouble: an unreachable tile server leaves the
@@ -301,8 +317,11 @@ export async function ensureBasemap(
 
   const plan = planBasemap(points)!
   const existing = readBasemap(tripDir)
+  // new basemaps default to Esri street tiles: tile.openstreetmap.org blocks
+  // non-browser fetchers from many networks (and signals it with an HTTP 200
+  // error tile), so OSM is opt-in via --osm
   const wantSource =
-    options.source ?? (existing ? sourceOf(existing) : 'osm')
+    options.source ?? (existing ? sourceOf(existing) : 'street')
   const { ext, attribution, url: tileUrl } = TILE_SOURCES[wantSource]
 
   // plan columns past the world edge wrap to their real tile index — the
@@ -337,6 +356,9 @@ export async function ensureBasemap(
   let fetched = 0
   let missing = 0
   let consecutiveFailures = 0
+  // fetched tiles are buffered and only written after the whole plan
+  // validates, so a blocked or half-failed run leaves the package untouched
+  const pending: { path: string; buf: Buffer }[] = []
   for (const { x, y } of tiles) {
     const path = tilePath(x, y)
     if (!refetchAll && existsSync(path)) continue
@@ -345,9 +367,8 @@ export async function ensureBasemap(
       missing++
       continue
     }
-    mkdirSync(join(path, '..'), { recursive: true })
     if (tileUrl === null) {
-      writeFileSync(path, placeholderTile(x, y))
+      pending.push({ path, buf: placeholderTile(x, y) })
       fetched++
       continue
     }
@@ -355,7 +376,11 @@ export async function ensureBasemap(
       if (fetched > 0) await sleep(TILE_DELAY_MS)
       const res = await fetchWithTimeout(tileUrl(plan.zoom, x, y))
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
-      writeFileSync(path, Buffer.from(await res.arrayBuffer()))
+      const type = res.headers.get('content-type') ?? ''
+      if (type && !type.startsWith('image/')) {
+        throw new Error(`not a tile (content-type ${type})`)
+      }
+      pending.push({ path, buf: Buffer.from(await res.arrayBuffer()) })
       fetched++
       consecutiveFailures = 0
     } catch (e) {
@@ -367,11 +392,35 @@ export async function ensureBasemap(
     }
   }
 
+  // tile.openstreetmap.org signals a usage-policy block by serving the SAME
+  // "Access blocked" PNG for every tile — with HTTP 200, so only the bytes
+  // give it away. Two distinct map tiles of a real trip area can never be
+  // byte-identical (activity tiles contain land); refuse the whole batch.
+  if (
+    wantSource === 'osm' &&
+    pending.length >= 2 &&
+    pending.every(({ buf }) => buf.equals(pending[0].buf))
+  ) {
+    log(
+      '[fetch-map] every OSM tile came back byte-identical — tile.openstreetmap.org is serving its "Access blocked" tile (HTTP 200, see osm.wiki/Blocked) to this network. Nothing was written. Use the default Esri street tiles instead: npm run fetch-map -- --trip=<name> --street',
+    )
+    return { status: 'blocked' }
+  }
+
   if (missing > 0) {
+    // keep whatever was fetched — the next run resumes from these tiles
+    for (const { path, buf } of pending) {
+      mkdirSync(join(path, '..'), { recursive: true })
+      writeFileSync(path, buf)
+    }
     log(
       `[fetch-map] ${missing} tile(s) missing — keeping the previous basemap; re-run with network to complete`,
     )
     return { status: 'incomplete', missing }
+  }
+  for (const { path, buf } of pending) {
+    mkdirSync(join(path, '..'), { recursive: true })
+    writeFileSync(path, buf)
   }
 
   // prune tiles that fell out of the plan (old zoom levels, shrunk coverage,
@@ -446,13 +495,19 @@ if (isCliRun) {
   try {
     if (flags.has('--geocode')) await geocodeMissing(tripDir)
     const result = await ensureBasemap(tripDir, {
+      // no flag keeps the committed tile kind (street for a new basemap)
       source: flags.has('--placeholder')
         ? 'placeholder'
         : flags.has('--satellite')
           ? 'satellite'
-          : 'osm',
+          : flags.has('--osm')
+            ? 'osm'
+            : flags.has('--street')
+              ? 'street'
+              : undefined,
       force: flags.has('--force'),
     })
+    if (result.status === 'blocked') process.exit(1)
     // the trip's hero photo travels with the map (skip when authoring
     // air-gapped with --placeholder); --force refetches it too
     if (!flags.has('--placeholder')) {

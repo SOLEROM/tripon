@@ -173,6 +173,54 @@ describe('ensureBasemap (placeholder mode — no network)', () => {
   })
 })
 
+describe('ensureBasemap (street default + OSM block detection)', () => {
+  it('a NEW basemap defaults to Esri street tiles, not OSM', async () => {
+    const dir = makePackage()
+    const urls = stubTileServer()
+    const result = await ensureBasemap(dir, { log: () => {} })
+    expect(result.status).toBe('written')
+
+    const map = readBasemap(dir)!
+    expect(map.source).toBe('street')
+    expect(map.ext).toBe('jpg')
+    expect(map.attribution).toContain('Esri')
+    expect(urls[0]).toContain('World_Street_Map/MapServer/tile/')
+    // Esri paths are /tile/{z}/{y}/{x}
+    expect(urls).toContain(
+      `https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/${map.zoom}/${map.minY}/${map.minX}`,
+    )
+  })
+
+  it('detects OSM serving its "Access blocked" tile (HTTP 200, identical bytes) and writes nothing', async () => {
+    const dir = makePackage()
+    // OSM's block mode: 200 OK, image/png, the SAME error tile for every URL
+    const blockedTile = placeholderTile(0, 0)
+    vi.stubGlobal('fetch', async () => {
+      return new Response(new Uint8Array(blockedTile), {
+        status: 200,
+        headers: { 'content-type': 'image/png' },
+      })
+    })
+    const result = await ensureBasemap(dir, { source: 'osm', log: () => {} })
+    expect(result.status).toBe('blocked')
+    expect(existsSync(join(dir, BASEMAP_FILE))).toBe(false)
+    expect(existsSync(join(dir, 'maps/basemap/tiles'))).toBe(false)
+  })
+
+  it('rejects non-image responses (HTML error pages) instead of saving them as tiles', async () => {
+    const dir = makePackage()
+    vi.stubGlobal('fetch', async () => {
+      return new Response('<html>proxy error</html>', {
+        status: 200,
+        headers: { 'content-type': 'text/html' },
+      })
+    })
+    const result = await ensureBasemap(dir, { source: 'street', log: () => {} })
+    expect(result.status).toBe('incomplete')
+    expect(existsSync(join(dir, BASEMAP_FILE))).toBe(false)
+  })
+})
+
 describe('ensureBasemap (satellite mode — stubbed imagery service)', () => {
   it('fetches jpg tiles from the Esri imagery service ({z}/{y}/{x} order)', async () => {
     const dir = makePackage()
