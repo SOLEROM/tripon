@@ -129,8 +129,13 @@ export function tasksForItem(
   return mergedChecklist(compiled, custom).filter((c) => c.itemId === itemId)
 }
 
-/** The tasks surfaced on a day's page: every merged checklist entry that is
- *  due on that date or linked to one of the day's activities/transfers. */
+/** The tasks surfaced on a day's page. The due date is the authoritative
+ *  "do it on this day" signal: a task with an explicit `due` shows on that day
+ *  only — so an online check-in due the day before its flight shows the day
+ *  before, not again on the flight day. Only a task with no due date falls back
+ *  to the day of the activity/transfer it is linked to. The `itemId` link still
+ *  ties the task to its item everywhere else (its appearance on the item's own
+ *  detail page — see tasksForItem — and its jump link), regardless of due. */
 export function tasksForDay(
   compiled: readonly ChecklistItem[],
   custom: readonly CustomTask[],
@@ -139,9 +144,10 @@ export function tasksForDay(
   const dayItems = new Set(
     day.blocks.flatMap((block) => block.items.map((item) => item.id)),
   )
-  return mergedChecklist(compiled, custom).filter(
-    (c) =>
-      c.due === day.date || (c.itemId !== undefined && dayItems.has(c.itemId)),
+  return mergedChecklist(compiled, custom).filter((c) =>
+    c.due !== undefined
+      ? c.due === day.date
+      : c.itemId !== undefined && dayItems.has(c.itemId),
   )
 }
 

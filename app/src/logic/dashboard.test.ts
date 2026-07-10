@@ -179,11 +179,11 @@ describe('checklist summary', () => {
     expect(s.openCount).toBe(6)
   })
   it('switches to during-trip items once the trip starts', () => {
-    expect(activeChecklistPhase(trip, at('2026-08-08T10:00'))).toBe('during')
-    const s = checklistSummary(trip, new Map(), at('2026-08-08T10:00'))
+    expect(activeChecklistPhase(trip, at('2026-08-09T10:00'))).toBe('during')
+    const s = checklistSummary(trip, new Map(), at('2026-08-09T10:00'))
     expect(s.phase).toBe('during')
     expect(s.openCount).toBe(4)
-    expect(s.dueTodayCount).toBe(1)
+    expect(s.dueTodayCount).toBe(1) // buy-ferry-snacks due 9 Aug
   })
 })
 

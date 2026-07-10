@@ -8,6 +8,9 @@ into a **valid TripOn trip package** that the app can compile and run on the nex
 The raw folder will look different every trip. It may contain a single planning PDF, a Google
 Drive dump of booking confirmations, spreadsheets, screenshots, e-mail exports, ticket QR codes,
 free-text notes — in any language (Hebrew is common). Assume nothing about its shape; discover it.
+The raw material may sit inside the trip folder itself, or in a **separate reference folder** the
+admin points you at (e.g. `data/ref/`). Either way that drop-zone is the admin's living folder:
+treat it as **read-only** — they will keep updating it and rerunning the compiler.
 
 Your deliverable is the folder itself, restructured into a package, plus a short report of what
 you did and what still needs a human decision.
@@ -43,7 +46,10 @@ Rules of engagement:
   question in your report — not a guess.
 - **Privacy:** `data/` is gitignored on purpose (personal documents). Never commit, upload, or
   copy trip contents anywhere outside `data/<trip-name>/`.
-- **Preserve every original file.** You reorganize; you never delete source material.
+- **Preserve every original file, in place.** You copy raw material; you never move, rename or
+  delete it. The folder the raw files came from (the trip-folder root or the separate ref folder)
+  must look exactly the same after your run as before it — that folder is what the admin updates
+  later to trigger an incremental recompile.
 
 ---
 
@@ -66,7 +72,8 @@ Walk the entire raw folder. For every file, determine what it is and pull the fa
   matching `before`-phase checklist item.
 - **Links** found inside documents (Google Sheets, Google My Maps, official sites, timetables) —
   candidates for the `links:` section. Only `http(s)` (or `waze`/`comgooglemaps`/`geo`) URLs are
-  allowed by the schema.
+  allowed by the schema. A Google Maps / My Maps link is more than a link: it's a coordinates
+  source you must mine — see §4.
 
 Read PDFs page by page; don't stop at page 1 — planning docs often have per-city tips and maps in
 the back that belong in `description`/`backupPlan` fields or `links`.
@@ -166,14 +173,17 @@ data/<trip-name>/
   tickets/            # scannable QR/barcode images
   images/             # (optional) own hero photo; else fetched at build
   maps/               # (optional) map images worth shipping; basemap/ is generated
-  sources/            # ALL original raw files, moved here untouched
+  sources/            # ALL original raw files, copied here untouched
   REPORT.md           # your handoff report (see §5)
 ```
 
-- Move the raw material into `sources/` (keep original names/structure). The compiler only ships
+- **Copy** the raw material into `sources/` (keep original names/structure) and **leave the
+  originals exactly where the admin dropped them** — never move or delete them, whether they sit
+  at the trip-folder root or in a separate ref folder like `data/ref/`. `sources/` is the
+  package's own snapshot of what it was compiled from; the drop-zone stays intact so the admin
+  can update it and rerun the compiler (the update run diffs the two). The compiler only ships
   files that `documents:` references plus `maps/basemap/` — unreferenced folders like `sources/`
-  are ignored by the build, so nothing personal ships by accident, but the originals stay next to
-  the package.
+  are ignored by the build, so nothing personal ships by accident.
 - **Copy** (don't move) the files the family needs on-trip into `documents/` / `tickets/` /
   `maps/` with clean, kebab-case ASCII names (`hotel-panviman-confirmation.pdf`,
   `flight-tlv-bkk-vlad.pdf`). Referenced paths must sit under `documents/`, `images/`, `maps/`
@@ -188,7 +198,21 @@ data/<trip-name>/
 
 ## 4. Coordinates, map and hero photo
 
-- Put `coords: { lat, lng }` on an activity only when a source states them. Otherwise give a
+- **Google Maps links found in the sources are a coordinates source — open and mine them.**
+  When the raw material (planning doc, spreadsheet, e-mails) contains a Google **My Maps** link
+  (`google.com/maps/d/…?mid=<id>`) and you have network access, download its KML export —
+  `https://www.google.com/maps/d/kml?mid=<id>&forcekml=1` — and extract **every placemark**
+  (name + lat/lng, plus any description text). These are pins the admin placed by hand, so they
+  outrank geocoding: match each placemark to its itinerary activity by name/day and set the
+  activity's `coords` directly (cite the map in the `# source:` comment); placemarks that match
+  no activity go in your report as candidate places the plan may have implied. An ordinary
+  shared **place** link carries its coords in the URL itself (`…/maps/place/…@lat,lng,…` or
+  `?q=lat,lng`) — use them the same way; a shortened `maps.app.goo.gl` / `goo.gl` link must be
+  resolved first (follow the redirect, e.g. `curl -sIL`) to expose the full URL. Mining a map
+  never replaces listing it: the link still belongs in `links:` for one-tap use mid-trip. No
+  network access → record the URL in your report as an unmined coordinates source.
+- Put `coords: { lat, lng }` on an activity only when a source states them (a mined Google map
+  counts as a source). Otherwise give a
   good free-text `location` ("Wat Chedi Luang, Chiang Mai") and, **if you have network access**,
   run `npm run fetch-map -- --trip=<trip-name> --geocode`, then open `maps/geocache.json` and
   review every hit — geocoders confidently return wrong places; delete or correct bad entries
@@ -263,6 +287,10 @@ Finish by writing `data/<trip-name>/REPORT.md`:
 - [ ] Every trip day exists with at least a title and the known items in order.
 - [ ] Activities in each stay carry `coords`/`location` near one another, so the map groups them
       into one area badge with a clean day-range sign (revisited areas show a range per stay).
+- [ ] Every Google Maps / My Maps link found in the sources was mined for placemark coords
+      (or logged in the report as unmined — no network / not accessible).
 - [ ] Checklist seeded with dated before/during tasks (check-ins, reconfirmations, packing).
-- [ ] Originals intact under `sources/`; nothing outside `data/<trip-name>/` was modified.
+- [ ] Originals copied into `sources/` **and** the raw drop-zone (trip-folder root files or the
+      separate ref folder) is byte-identical to how you found it; nothing outside
+      `data/<trip-name>/` was modified or created.
 - [ ] `REPORT.md` written, conflicts and open questions listed.

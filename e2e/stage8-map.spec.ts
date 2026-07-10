@@ -23,10 +23,10 @@ test.describe('destination map on the home screen', () => {
     await expect(map.locator('.trip-map-tile')).toHaveCount(30)
     await expect(map.locator('.trip-map-attribution')).not.toBeEmpty()
 
-    // one marker per area, labelled with its (first) day number
-    await expect(map.getByTestId('map-marker-hotel-bkk-checkin')).toHaveText('2+')
-    await expect(map.getByTestId('map-marker-cnx-hotel-checkin')).toHaveText('4+')
-    await expect(map.getByTestId('map-marker-samui-hotel-checkin')).toHaveText('7+')
+    // one marker per area, labelled by the range of days spent there
+    await expect(map.getByTestId('map-marker-hotel-bkk-checkin')).toHaveText('2-3')
+    await expect(map.getByTestId('map-marker-cnx-hotel-checkin')).toHaveText('4-6')
+    await expect(map.getByTestId('map-marker-samui-hotel-checkin')).toHaveText('7-9')
   })
 
   test('marker tap lists its activities and jumps to that day', async ({

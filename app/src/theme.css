@@ -1417,6 +1417,16 @@ h2 {
 .trip-map-marker {
   position: absolute;
   transform: translate(-50%, -50%);
+  /* an area's day-range pills stack at the point — a revisited place gets a
+     short column of signs, all visible, none hiding the others */
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+.trip-map-marker.selected { z-index: 2; }
+/* one day-range sign (e.g. "4-7") — an area draws one pill per stay */
+.trip-map-signs {
   min-width: 26px;
   height: 26px;
   padding: 0 6px;
@@ -1429,15 +1439,16 @@ h2 {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: 1;
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   box-shadow: 0 2px 8px rgba(43, 36, 28, 0.35);
   cursor: pointer;
 }
-.trip-map-marker.selected {
+.trip-map-marker.selected .trip-map-signs {
   background: var(--accent-ink);
-  transform: translate(-50%, -50%) scale(1.15);
+  transform: scale(1.15);
 }
 .trip-map.placing { cursor: crosshair; }
 .trip-map.placing .trip-map-marker { pointer-events: none; opacity: 0.5; }

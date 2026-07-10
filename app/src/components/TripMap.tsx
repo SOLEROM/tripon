@@ -2,7 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTrip } from '../lib/TripContext'
 import { dayNumber } from '../logic/dashboard'
-import { clusterMarkers, markerLabel, type MapMarker } from '../logic/geo'
+import {
+  clusterMarkers,
+  dayRangeSigns,
+  deOverlapMarkers,
+  type MapMarker,
+} from '../logic/geo'
 import { markerSources, unplacedActivities } from '../logic/places'
 import { useAppState } from '../state/StateContext'
 import { S } from '../strings'
@@ -52,6 +57,34 @@ export function TripMap() {
     [ready, basemap, sources, mapWidth],
   )
 
+  // Each area's day-range signs, plus a de-overlapped screen position so the
+  // pills of nearby areas don't hide each other (they slide to opposite sides).
+  const markerViews = useMemo(() => {
+    if (!ready) return []
+    const dayOf = (date: string) => {
+      const day = trip.days.find((d) => d.date === date)
+      return day ? dayNumber(trip, day) : 0
+    }
+    const boxed = layout.markers.map((marker) => {
+      const signs = dayRangeSigns(marker.entries.map((e) => dayOf(e.date)))
+      return {
+        marker,
+        signs,
+        xPct: marker.xPct,
+        yPct: marker.yPct,
+        widthPx: signWidthPx(signs),
+        heightPx: signsHeightPx(signs.length),
+      }
+    })
+    const placed = deOverlapMarkers(boxed, basemap, mapWidth)
+    return boxed.map((b, i) => ({
+      marker: b.marker,
+      signs: b.signs,
+      xPct: placed[i].xPct,
+      yPct: placed[i].yPct,
+    }))
+  }, [ready, layout, basemap, mapWidth, trip])
+
   if (!ready) return null
 
   const dayNo = (date: string) => {
@@ -70,11 +103,13 @@ export function TripMap() {
         testId="trip-map-canvas"
         onTap={() => setSelectedId(null)}
       >
-        {layout.markers.map((marker) => (
-          <MarkerButton
+        {markerViews.map(({ marker, signs, xPct, yPct }) => (
+          <MarkerBadge
             key={marker.entries[0].activityId}
             marker={marker}
-            label={markerLabel(marker.entries.map((e) => dayNo(e.date)))}
+            signs={signs}
+            xPct={xPct}
+            yPct={yPct}
             selected={marker === selected}
             onSelect={() =>
               setSelectedId((cur) =>
@@ -143,30 +178,55 @@ export function TripMap() {
   )
 }
 
-function MarkerButton({
+// Pill geometry, mirroring .trip-map-signs in theme.css (26px tall + 2px
+// borders, 3px column gap, ~7px per tabular digit + padding) — used to size a
+// marker's footprint for de-overlap.
+const PILL_HEIGHT_PX = 30
+const PILL_GAP_PX = 3
+const signsHeightPx = (count: number) =>
+  PILL_HEIGHT_PX * Math.max(1, count) + PILL_GAP_PX * Math.max(0, count - 1)
+const signWidthPx = (signs: readonly string[]) =>
+  Math.max(30, ...signs.map((s) => 16 + s.length * 7))
+
+function MarkerBadge({
   marker,
-  label,
+  signs,
+  xPct,
+  yPct,
   selected,
   onSelect,
 }: {
   marker: MapMarker
-  label: string
+  signs: string[]
+  xPct: number
+  yPct: number
   selected: boolean
   onSelect: () => void
 }) {
+  // Every day-range this area covers gets its own pill, stacked at the area so
+  // separate stays ("4-7" and "10-11") are all visible and never hide each
+  // other — a revisited place just grows a taller little column of signs. The
+  // xPct/yPct are the de-overlapped position, nudged clear of nearby areas.
   return (
-    <button
-      type="button"
+    <div
       className={`trip-map-marker${selected ? ' selected' : ''}`}
-      style={{ left: `${marker.xPct}%`, top: `${marker.yPct}%` }}
-      aria-label={S.mapMarkerAria(label, marker.entries.length)}
+      style={{ left: `${xPct}%`, top: `${yPct}%` }}
       data-testid={`map-marker-${marker.entries[0].activityId}`}
-      onClick={(e) => {
-        e.stopPropagation()
-        onSelect()
-      }}
     >
-      {label}
-    </button>
+      {signs.map((sign) => (
+        <button
+          type="button"
+          key={sign}
+          className="trip-map-signs"
+          aria-label={S.mapMarkerAria(sign, marker.entries.length)}
+          onClick={(e) => {
+            e.stopPropagation()
+            onSelect()
+          }}
+        >
+          {sign}
+        </button>
+      ))}
+    </div>
   )
 }

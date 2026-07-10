@@ -316,13 +316,105 @@ export function clusterMarkers(
   }
 }
 
-/** Badge text for a marker: the day number, or "n+" when the marker covers
- *  activities from several days. */
-export function markerLabel(dayNumbers: readonly number[]): string {
-  const unique = [...new Set(dayNumbers)].sort((a, b) => a - b)
-  if (unique.length === 0) return ''
-  if (unique.length === 1) return String(unique[0])
-  return `${unique[0]}+`
+/** Collapse a marker's day numbers into consecutive-day range signs, so an
+ *  area is labelled by *when* the trip is there rather than a single number.
+ *  Days 3,4,5 in one city read as one sign "3-5"; if the trip leaves and comes
+ *  back (days 3-5, then 9-10) the same area reads as two signs ["3-5","9-10"],
+ *  so every stay is shown. A lone day is "3". Input may repeat or be unsorted;
+ *  output signs are in ascending day order. */
+export function dayRangeSigns(dayNumbers: readonly number[]): string[] {
+  const days = [...new Set(dayNumbers)]
+    .filter((n) => Number.isFinite(n) && n > 0)
+    .sort((a, b) => a - b)
+  const signs: string[] = []
+  let start: number | null = null
+  let end = 0
+  const flush = () => {
+    if (start !== null) signs.push(start === end ? `${start}` : `${start}-${end}`)
+  }
+  for (const day of days) {
+    if (start === null) {
+      start = end = day
+    } else if (day === end + 1) {
+      end = day
+    } else {
+      flush()
+      start = end = day
+    }
+  }
+  flush()
+  return signs
+}
+
+/** A marker's on-screen footprint, for de-overlap: its center as basemap
+ *  percentages plus the pixel size of its stacked day-range pills. */
+export interface MarkerBox {
+  xPct: number
+  yPct: number
+  widthPx: number
+  heightPx: number
+}
+
+/** Nudge marker boxes that would overlap on screen apart along their shorter
+ *  axis, so one area's day-range pills never hide another's — each marker is
+ *  pushed only as far as needed and stays as near its true point as possible
+ *  (it moves "to the other side of the location"). Centers are basemap
+ *  percentages; `renderedWidthPx` is the map's on-screen width (height follows
+ *  the basemap aspect). Deterministic — fixed pair order, no randomness — so it
+ *  never jitters between renders. Returns new percentage centers in input
+ *  order. */
+export function deOverlapMarkers(
+  boxes: readonly MarkerBox[],
+  map: Basemap,
+  renderedWidthPx: number,
+  gapPx = 4,
+  iterations = 30,
+): { xPct: number; yPct: number }[] {
+  const { width, height } = basemapPixelSize(map)
+  if (renderedWidthPx <= 0 || boxes.length === 0) {
+    return boxes.map(({ xPct, yPct }) => ({ xPct, yPct }))
+  }
+  const rw = renderedWidthPx
+  const rh = (renderedWidthPx * height) / width
+  const p = boxes.map((b) => ({
+    px: (b.xPct / 100) * rw,
+    py: (b.yPct / 100) * rh,
+    hw: b.widthPx / 2,
+    hh: b.heightPx / 2,
+  }))
+  for (let t = 0; t < iterations; t++) {
+    let moved = false
+    for (let i = 0; i < p.length; i++) {
+      for (let j = i + 1; j < p.length; j++) {
+        const a = p[i]
+        const b = p[j]
+        const dx = b.px - a.px
+        const dy = b.py - a.py
+        const overlapX = a.hw + b.hw + gapPx - Math.abs(dx)
+        const overlapY = a.hh + b.hh + gapPx - Math.abs(dy)
+        if (overlapX <= 0 || overlapY <= 0) continue
+        moved = true
+        // separate along the axis of least penetration → markers slide to
+        // opposite sides (left/right or up/down), whichever moves them least
+        if (overlapX <= overlapY) {
+          const shift = overlapX / 2
+          const sign = dx < 0 ? -1 : 1
+          a.px -= sign * shift
+          b.px += sign * shift
+        } else {
+          const shift = overlapY / 2
+          const sign = dy < 0 ? -1 : 1
+          a.py -= sign * shift
+          b.py += sign * shift
+        }
+      }
+    }
+    if (!moved) break
+  }
+  return p.map((q) => ({
+    xPct: (Math.max(q.hw, Math.min(rw - q.hw, q.px)) / rw) * 100,
+    yPct: (Math.max(q.hh, Math.min(rh - q.hh, q.py)) / rh) * 100,
+  }))
 }
 
 /** Lookup key for maps/geocache.json: the activity's free-text `location`,

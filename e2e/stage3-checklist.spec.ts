@@ -161,7 +161,7 @@ test('a day page lists its tasks and its add button preselects the day', async (
 }) => {
   await openApp(page, { now: '2026-08-06T10:00', path: '/day/2026-08-09' })
   const tasks = page.getByTestId('day-tasks')
-  // linked to the day's cooking-class activity (due the evening before)…
+  // linked to the day's cooking-class activity (no due date → the activity day)…
   await expect(tasks).toContainText('Reconfirm cooking class pickup time')
   await expect(
     tasks.getByRole('link', { name: /Family Thai cooking class/ }),

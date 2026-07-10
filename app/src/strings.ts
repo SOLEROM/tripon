@@ -60,8 +60,8 @@ export const S = {
   // destination map (dashboard card)
   mapTitle: 'Trip map',
   mapHint: 'Tap a marker to jump to that day.',
-  mapMarkerAria: (day: string, n: number) =>
-    n === 1 ? `Day ${day}: 1 activity` : `Day ${day}: ${n} activities`,
+  mapMarkerAria: (days: string, n: number) =>
+    n === 1 ? `Day ${days}: 1 activity` : `Days ${days}: ${n} activities`,
   mapRemovePin: 'Remove pin',
   mapUnplaced: (n: number) =>
     n === 1

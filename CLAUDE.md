@@ -30,7 +30,10 @@ compiler/run.unattended data/<name>
                           # headless Claude Code agent; see compiler/compilePrompt.md
                           # (interactive alternative that can ask you questions
                           #  instead of just logging them: open Claude Code and
-                          #  say "run @compiler/run for data/<name>", see compiler/run.md)
+                          #  say "run @compiler/run for data/<name>", see compiler/run.md —
+                          #  also rerunnable: on a folder that already compiled it runs an
+                          #  incremental update, diffing sources against .compile-manifest
+                          #  and touching only what changed)
 
 npm test                  # unit tests (vitest run)
 npx vitest run app/src/logic/dashboard.test.ts   # single test file
@@ -112,8 +115,12 @@ then `compileTrivia.md` adds `trivia/` on top of the itinerary it produced. Each
 report of what it did and what still needs a human decision. Prefer to be asked about ambiguities
 instead of just reading about them afterward? Open Claude Code interactively and say "run
 @compiler/run for data/<your-trip>" — `compiler/run.md` runs the same stages in this conversation
-instead of a headless subprocess, so it can actually ask you. `compiler/` (the prompts + both
-runners) is committed — it holds no trip data, only the instructions for producing one.
+instead of a headless subprocess, so it can actually ask you. The interactive runner is also the
+way to **update an already-compiled trip** after the raw material changed (new booking PDF, revised
+plan): rerun it on the same folder and it diffs the package against the `.compile-manifest` hash
+snapshot written at the end of every run, then merges only the changes — preserving item ids, admin
+hand-edits and relay write-backs instead of regenerating from scratch. `compiler/` (the prompts +
+both runners) is committed — it holds no trip data, only the instructions for producing one.
 
 **From scratch / hand-editing** (or to touch up what the compiler produced):
 

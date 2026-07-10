@@ -39,7 +39,6 @@ checklist:
   - id: confirm-cooking-class
     title: "Reconfirm cooking class pickup time"
     phase: during
-    due: "2026-08-08"
     itemId: cooking-class
   - id: buy-ferry-snacks
     title: "Buy snacks + water for ferry day"

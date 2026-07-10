@@ -3,7 +3,8 @@ import type { Basemap } from '../schema/basemap'
 import {
   basemapPixelSize,
   clusterMarkers,
-  markerLabel,
+  dayRangeSigns,
+  deOverlapMarkers,
   normalizeLocationKey,
   planBasemap,
   project,
@@ -224,16 +225,114 @@ describe('clusterMarkers', () => {
   })
 })
 
-describe('markerLabel', () => {
-  it('shows the day number for a single-day marker', () => {
-    expect(markerLabel([3])).toBe('3')
-    expect(markerLabel([3, 3])).toBe('3')
+describe('dayRangeSigns', () => {
+  it('shows the day number for a single-day area', () => {
+    expect(dayRangeSigns([3])).toEqual(['3'])
+    expect(dayRangeSigns([3, 3])).toEqual(['3'])
   })
-  it('shows the first day with a plus for multi-day markers', () => {
-    expect(markerLabel([8, 7])).toBe('7+')
+  it('collapses consecutive days into one range', () => {
+    expect(dayRangeSigns([3, 4, 5])).toEqual(['3-5'])
+    expect(dayRangeSigns([5, 3, 4])).toEqual(['3-5'])
+    expect(dayRangeSigns([7, 8])).toEqual(['7-8'])
+  })
+  it('splits a revisited area into separate range signs', () => {
+    // in a city days 3-5, leave, then back days 9-10 → two signs
+    expect(dayRangeSigns([3, 4, 5, 9, 10])).toEqual(['3-5', '9-10'])
+    // single non-consecutive days each stand alone
+    expect(dayRangeSigns([2, 4, 6])).toEqual(['2', '4', '6'])
+    // mix of a range and a lone later day
+    expect(dayRangeSigns([1, 2, 3, 7])).toEqual(['1-3', '7'])
+  })
+  it('ignores non-positive / non-finite day numbers', () => {
+    expect(dayRangeSigns([0, 1, 2])).toEqual(['1-2'])
+    expect(dayRangeSigns([Number.NaN, 4])).toEqual(['4'])
   })
   it('is empty with no days', () => {
-    expect(markerLabel([])).toBe('')
+    expect(dayRangeSigns([])).toEqual([])
+  })
+})
+
+describe('deOverlapMarkers', () => {
+  // helper: do two boxes overlap at a rendered width?
+  const overlaps = (
+    a: { xPct: number; yPct: number },
+    b: { xPct: number; yPct: number },
+    wa: number,
+    ha: number,
+    wb: number,
+    hb: number,
+    rw: number,
+  ) => {
+    const { width, height } = basemapPixelSize(THAI_MAP)
+    const rh = (rw * height) / width
+    const ax = (a.xPct / 100) * rw
+    const ay = (a.yPct / 100) * rh
+    const bx = (b.xPct / 100) * rw
+    const by = (b.yPct / 100) * rh
+    return (
+      Math.abs(ax - bx) < (wa + wb) / 2 && Math.abs(ay - by) < (ha + hb) / 2
+    )
+  }
+
+  it('leaves boxes that already clear each other untouched', () => {
+    const boxes = [
+      { xPct: 20, yPct: 20, widthPx: 30, heightPx: 30 },
+      { xPct: 80, yPct: 80, widthPx: 30, heightPx: 30 },
+    ]
+    const out = deOverlapMarkers(boxes, THAI_MAP, 360)
+    expect(out[0]).toEqual({ xPct: 20, yPct: 20 })
+    expect(out[1]).toEqual({ xPct: 80, yPct: 80 })
+  })
+
+  it('pushes two overlapping boxes to opposite sides so neither hides the other', () => {
+    const boxes = [
+      { xPct: 50, yPct: 50, widthPx: 44, heightPx: 30 },
+      { xPct: 51, yPct: 54, widthPx: 44, heightPx: 30 },
+    ]
+    const out = deOverlapMarkers(boxes, THAI_MAP, 360)
+    expect(overlaps(out[0], out[1], 44, 30, 44, 30, 360)).toBe(false)
+    // shorter axis here is vertical → they separate up/down, not sideways
+    expect(out[0].yPct).toBeLessThan(out[1].yPct)
+  })
+
+  it('separates a whole cluster of stacked markers', () => {
+    const boxes = Array.from({ length: 4 }, (_, i) => ({
+      xPct: 40 + i, // nearly on top of each other
+      yPct: 40 + i,
+      widthPx: 40,
+      heightPx: 30,
+    }))
+    const out = deOverlapMarkers(boxes, THAI_MAP, 360)
+    for (let i = 0; i < out.length; i++) {
+      for (let j = i + 1; j < out.length; j++) {
+        expect(overlaps(out[i], out[j], 40, 30, 40, 30, 360)).toBe(false)
+      }
+    }
+  })
+
+  it('is deterministic — same input, same layout', () => {
+    const boxes = [
+      { xPct: 50, yPct: 50, widthPx: 44, heightPx: 30 },
+      { xPct: 51, yPct: 51, widthPx: 44, heightPx: 30 },
+      { xPct: 49, yPct: 52, widthPx: 44, heightPx: 30 },
+    ]
+    expect(deOverlapMarkers(boxes, THAI_MAP, 360)).toEqual(
+      deOverlapMarkers(boxes, THAI_MAP, 360),
+    )
+  })
+
+  it('keeps nudged markers within the map bounds', () => {
+    const boxes = [
+      { xPct: 99, yPct: 99, widthPx: 40, heightPx: 30 },
+      { xPct: 99, yPct: 99, widthPx: 40, heightPx: 30 },
+    ]
+    const out = deOverlapMarkers(boxes, THAI_MAP, 360)
+    for (const m of out) {
+      expect(m.xPct).toBeGreaterThanOrEqual(0)
+      expect(m.xPct).toBeLessThanOrEqual(100)
+      expect(m.yPct).toBeGreaterThanOrEqual(0)
+      expect(m.yPct).toBeLessThanOrEqual(100)
+    }
   })
 })
 

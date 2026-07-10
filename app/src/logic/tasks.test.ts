@@ -129,21 +129,36 @@ describe('tasksForDay', () => {
   } as unknown as Day
 
   const compiled = [
-    // linked to one of the day's activities, due the evening before
-    { id: 'confirm-class', title: 'Reconfirm pickup', phase: 'during', itemId: 'cooking-class', due: '2026-08-08' },
+    // linked to one of the day's activities, no due date -> the activity's day
+    { id: 'confirm-class', title: 'Reconfirm pickup', phase: 'during', itemId: 'cooking-class' },
     // due that date, no activity link
     { id: 'buy-snacks', title: 'Buy snacks', phase: 'during', due: '2026-08-09' },
+    // due date wins over the linked item's day: a check-in due the day before
+    // its flight shows the day before, never again on the flight day
+    { id: 'checkin', title: 'Online check-in', phase: 'during', itemId: 'cooking-class', due: '2026-08-08' },
     // other day entirely
     { id: 'check-passports', title: 'Passports', phase: 'before', due: '2026-07-20' },
     // linked to an activity on another day
     { id: 'book-elephants', title: 'Book elephants', phase: 'before', itemId: 'elephant-sanctuary' },
   ] as ChecklistItem[]
 
-  it('collects tasks linked to the day’s activities and tasks due that date', () => {
+  it('shows due-dated tasks on their due day and undated linked tasks on the activity day', () => {
     expect(tasksForDay(compiled, [], day).map((c) => c.id)).toEqual([
       'confirm-class',
       'buy-snacks',
     ])
+  })
+
+  it('surfaces a due-dated linked task on its due day, not on the linked item’s day', () => {
+    const dayBefore = { ...day, date: '2026-08-08' } as unknown as Day
+    // the check-in (due 8 Aug, linked to a 9 Aug activity) shows on 8 Aug…
+    expect(tasksForDay(compiled, [], dayBefore).map((c) => c.id)).toContain(
+      'checkin',
+    )
+    // …and not again on the linked activity's own day (9 Aug)
+    expect(tasksForDay(compiled, [], day).map((c) => c.id)).not.toContain(
+      'checkin',
+    )
   })
 
   it('lists a task matching both by link and by due date once', () => {
