@@ -1,0 +1,13 @@
+# Trivia — debug/fallback pool. Shown BEFORE the trip starts and AFTER it ends
+# (and on any trip day that has no file of its own). Keep these place-neutral.
+facts:
+  - "This is the debug trivia pool — it appears before the trip starts and after it ends."
+  - "A real trip generates a fun-fact file for every day at compile time; demo1 uses hand-written mocks."
+  - "The shortest scheduled passenger flight in the world lasts under two minutes, in Scotland."
+  - "The Wright brothers' first flight in 1903 was shorter than the wingspan of a jumbo jet."
+  - "The most common passport colour in the world is dark red."
+  - "Time zones were invented for railways, so train timetables would line up."
+  - "Jet lag happens because your body clock shifts only about one time zone per day."
+  - "One of the world's busiest air routes is between Seoul and Jeju Island in South Korea."
+  - "Packing cubes can save up to a third of your suitcase space."
+  - "Honey never spoils — jars found in ancient tombs were still edible thousands of years later."

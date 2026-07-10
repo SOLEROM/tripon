@@ -26,8 +26,15 @@ export function Documents() {
         const docs = trip.documents.filter((d) => d.category === cat)
         if (docs.length === 0) return null
         return (
-          <section key={cat}>
-            <h2>{S.docCategory[cat] ?? cat}</h2>
+          <details
+            className="phase-collapse"
+            key={cat}
+            open
+            data-testid={`doc-cat-${cat}`}
+          >
+            <summary>
+              <h2>{S.docCategory[cat] ?? cat}</h2>
+            </summary>
             <div className="row-list">
               {docs.map((doc) => {
                 const type = docFileType(doc.file)
@@ -57,7 +64,7 @@ export function Documents() {
                 )
               })}
             </div>
-          </section>
+          </details>
         )
       })}
       <UploadSection />

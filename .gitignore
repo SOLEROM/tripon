@@ -18,7 +18,8 @@ sync-server/*.db-journal
 .gstack/
 ref/
 # Real trip packages hold personal documents — never commit/upload them.
-# The committed demo/template package lives at the repo root (demo1/).
+# The committed demo/template package lives at the repo root (demo1/). The
+# raw-trip authoring prompts + runner live in compiler/, not data/, so they
+# are never gitignored.
 /data/*
 !/data/.gitkeep
-!/data/compilePrompt.md

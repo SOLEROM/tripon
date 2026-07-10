@@ -1,6 +1,7 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ReorderStack } from '../components/ReorderStack'
+import { TriviaCard } from '../components/TriviaCard'
 import { TripMap } from '../components/TripMap'
 import { MODE_ICONS } from '../lib/format'
 import { useNow } from '../lib/now'
@@ -24,6 +25,7 @@ import {
   type HomeSectionId,
 } from '../logic/homeOrder'
 import { mergedChecklist } from '../logic/tasks'
+import { activeTrivia } from '../logic/trivia'
 import { getHomeOrder, setHomeOrder } from '../state/appDb'
 import { useAppState } from '../state/StateContext'
 import { S } from '../strings'
@@ -66,6 +68,10 @@ export function Dashboard() {
   const allTasks = mergedChecklist(trip.checklist, customTasks)
   const tasks = checklistSummary({ ...trip, checklist: allTasks }, statuses, now)
   const todayDocs = documentsForDay(trip, localDateOf(now))
+
+  // fun-fact box that rides under the hero: the current day's pool, or the
+  // debug pool before/after the trip (activeTrivia decides which)
+  const trivia = activeTrivia(trip, now)
 
   // destination photo baked into the package by the compile step
   // (trip.heroImage); without one the CSS placeholder gradient shows
@@ -123,6 +129,17 @@ export function Dashboard() {
         </>
       )}
     </div>
+  )
+
+  // the trivia "Did you know?" box rides directly under the hero as part of
+  // the same reorderable section, so it always sits under the heading
+  const heroWithTrivia = (
+    <>
+      {hero}
+      {trivia.facts.length > 0 && (
+        <TriviaCard facts={trivia.facts} poolKey={trivia.key} />
+      )}
+    </>
   )
 
   const nextCard = phase !== 'after' && (
@@ -245,7 +262,7 @@ export function Dashboard() {
   // false/undefined = the section has nothing to show right now; it keeps
   // its slot in the saved order and reappears there when relevant again
   const sections: Record<HomeSectionId, ReactNode | false> = {
-    hero,
+    hero: heroWithTrivia,
     next: nextCard,
     leg: legCard,
     docs: docsCard,

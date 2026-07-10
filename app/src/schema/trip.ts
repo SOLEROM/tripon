@@ -254,6 +254,17 @@ export const syncConfigSchema = z.object({
 })
 export type SyncConfig = z.infer<typeof syncConfigSchema>
 
+/** Home-screen trivia: fun facts about each itinerary day's place, keyed by
+ *  the day's ISO date, plus a `debug` fallback pool shown before and after the
+ *  trip (and on any day without its own facts). Authored in the package as
+ *  `trivia/<date>.yaml` + `trivia/debug.yaml`; the compile step bakes them in
+ *  here. Absent when the package has no trivia/ folder. */
+export const triviaSchema = z.object({
+  byDate: z.record(z.array(z.string().min(1)).min(1)).default({}),
+  debug: z.array(z.string().min(1)).default([]),
+})
+export type Trivia = z.infer<typeof triviaSchema>
+
 export const tripMetaSchema = z.object({
   id: idSlug,
   name: z.string().min(1),
@@ -283,6 +294,7 @@ export const tripSchema = z
     links: z.array(linkSchema).default([]),
     parentalLock: parentalLockSchema.optional(),
     sync: syncConfigSchema.optional(),
+    trivia: triviaSchema.optional(),
   })
   .superRefine((data, ctx) => {
     if (Math.trunc(data.schemaVersion) !== SCHEMA_VERSION) {

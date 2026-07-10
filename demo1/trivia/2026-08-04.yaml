@@ -1,0 +1,14 @@
+# Trivia — Thailand, welcome/departure day (2026-08-04). Mock facts for the
+# demo1 template: a real trip generates one file per day at compile time; these
+# are hand-written. Shown as a random "Did you know?" fact under the home hero.
+facts:
+  - "Thailand is the only country in Southeast Asia never colonised by a European power."
+  - "Its old name was Siam; it became Thailand — meaning 'Land of the Free' — in 1939."
+  - "Thai is written in an alphabet of 44 consonants, with no spaces between words."
+  - "The Thai greeting is the 'wai' — palms pressed together with a small bow."
+  - "Thailand is home to the world's smallest mammal, the tiny bumblebee bat."
+  - "The energy drink Red Bull was invented in Thailand before it went global."
+  - "Thais almost never touch anyone's head — it is seen as the most sacred part of the body."
+  - "Around 1,430 islands are scattered off Thailand's coasts."
+  - "Muay Thai, 'the art of eight limbs', is the national sport."
+  - "The flight from Tel Aviv to Bangkok covers roughly 7,000 km in about 9 hours."

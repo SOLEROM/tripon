@@ -46,6 +46,16 @@ describe('compile: fixture round-trip', () => {
     expect(trip.checklist.some((c) => c.phase === 'during')).toBe(true)
     expect(trip.links.length).toBeGreaterThan(0)
   })
+
+  it('bakes the trivia/ folder into trip.trivia (a pool per day + debug)', () => {
+    const { trip } = compileTripDir(fixtureDir)
+    expect(trip.trivia).toBeDefined()
+    // one pool per itinerary day, keyed by date, each with facts
+    for (const day of trip.days) {
+      expect(trip.trivia?.byDate[day.date]?.length).toBeGreaterThan(0)
+    }
+    expect(trip.trivia?.debug.length).toBeGreaterThan(0)
+  })
 })
 
 describe('compile: rejects invalid packages', () => {
@@ -492,5 +502,71 @@ days:
     const { trip, assetFiles } = compileTripDir(dir)
     expect(trip.trip.heroImage).toBeUndefined()
     expect(assetFiles).toHaveLength(0)
+  })
+})
+
+describe('compile: trivia folder', () => {
+  const tempDirs: string[] = []
+  afterEach(() => {
+    for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true })
+  })
+
+  const minimalTrip = `
+schemaVersion: 1
+trip:
+  id: test-trip
+  name: Test
+  startDate: "2026-01-01"
+  endDate: "2026-01-03"
+days:
+  - date: "2026-01-02"
+    title: Day one
+    blocks:
+      - items:
+          - type: activity
+            id: act-1
+            title: Something
+`
+
+  /** minimal package plus trivia/<name> files (verbatim content) */
+  function makeTriviaPackage(trivia: Record<string, string>): string {
+    const dir = mkdtempSync(join(tmpdir(), 'tripon-trivia-'))
+    tempDirs.push(dir)
+    writeFileSync(join(dir, 'trip.yaml'), minimalTrip)
+    if (Object.keys(trivia).length > 0) {
+      mkdirSync(join(dir, 'trivia'), { recursive: true })
+      for (const [name, content] of Object.entries(trivia)) {
+        writeFileSync(join(dir, 'trivia', name), content)
+      }
+    }
+    return dir
+  }
+
+  it('bakes trivia/<date>.yaml and trivia/debug.yaml into trip.trivia', () => {
+    const dir = makeTriviaPackage({
+      '2026-01-02.yaml': 'facts:\n  - "Fact one"\n  - "Fact two"\n',
+      'debug.yaml': 'facts:\n  - "Debug fact"\n',
+    })
+    const { trip } = compileTripDir(dir)
+    expect(trip.trivia?.byDate['2026-01-02']).toEqual(['Fact one', 'Fact two'])
+    expect(trip.trivia?.debug).toEqual(['Debug fact'])
+    // and it survives the emitted-JSON re-validation like everything else
+    const roundTripped = tripSchema.safeParse(JSON.parse(JSON.stringify(trip)))
+    expect(roundTripped.success).toBe(true)
+  })
+
+  it('leaves trip.trivia undefined when there is no trivia/ folder', () => {
+    const { trip } = compileTripDir(makeTriviaPackage({}))
+    expect(trip.trivia).toBeUndefined()
+  })
+
+  it('rejects a trivia file that is not a "facts:" list of strings', () => {
+    const dir = makeTriviaPackage({ '2026-01-02.yaml': 'notes: hello\n' })
+    expect(() => compileTripDir(dir)).toThrow(/trivia\/2026-01-02\.yaml/)
+  })
+
+  it('rejects a trivia file whose name is neither a date nor "debug"', () => {
+    const dir = makeTriviaPackage({ 'bangkok.yaml': 'facts:\n  - "x"\n' })
+    expect(() => compileTripDir(dir)).toThrow(/named by day/)
   })
 })

@@ -53,6 +53,10 @@ export const S = {
   dashOfflineStrip:
     'Everything here works in airplane mode — itinerary, documents and tickets are stored on this device.',
 
+  // home-screen trivia box ("Did you know?"), under the hero
+  triviaKicker: 'Did you know?',
+  triviaShuffle: 'Show another fun fact',
+
   // destination map (dashboard card)
   mapTitle: 'Trip map',
   mapHint: 'Tap a marker to jump to that day.',

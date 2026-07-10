@@ -13,6 +13,10 @@
 # documents that must never be committed.
 #   ./run.sh --trip thailand2026
 #   ./run.sh --trip thailand2026 --dev
+#
+# A trip dir with raw material (booking PDFs, planning docs, …) but no
+# trip.yaml yet hasn't been authored into a package — run the compiler first:
+#   compiler/compiler.run data/thailand2026
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -56,13 +60,35 @@ lan_ip() {
     || hostname -I 2>/dev/null | awk '{print $1}'
 }
 
+# --dev / --build-only / the default build all need a compiled trip.yaml.
+# A trip dir with raw material dropped in (booking PDFs, planning docs, …)
+# but no trip.yaml yet hasn't been through the authoring step — fail fast
+# with that diagnosis instead of a buried Zod/YAML parse error.
+require_trip_yaml() {
+  if [[ -f "$SYNC_TRIP_DIR/trip.yaml" ]]; then return; fi
+  echo
+  if [[ -d "$SYNC_TRIP_DIR" ]]; then
+    echo "[run.sh] \"$TRIP\" has not been compiled into a trip package yet."
+    echo "[run.sh] $SYNC_TRIP_DIR/ has raw material (documents, PDFs, …) but no trip.yaml."
+  else
+    echo "[run.sh] no trip package \"$TRIP\" — looked in data/$TRIP/ and $TRIP/"
+  fi
+  echo "[run.sh] author it first: compiler/compiler.run $SYNC_TRIP_DIR"
+  echo "[run.sh] (raw docs -> trip.yaml + checklist.yaml + documents/ + trivia/; see"
+  echo "[run.sh] compiler/compilePrompt.md and compiler/compileTrivia.md for the workflow)."
+  echo
+  exit 1
+}
+
 case "${1:-}" in
   --dev)
     shift
+    require_trip_yaml
     enable_https_env
     exec npm run dev -- --host "$@"
     ;;
   --build-only)
+    require_trip_yaml
     exec npm run build-trip -- --trip="$TRIP"
     ;;
   --sync-only)
@@ -74,6 +100,7 @@ case "${1:-}" in
     exec bash tools/https-setup.sh "$@"
     ;;
   "")
+    require_trip_yaml
     npm run build-trip -- --trip="$TRIP"
     enable_https_env
 

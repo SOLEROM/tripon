@@ -12,6 +12,11 @@ free-text notes — in any language (Hebrew is common). Assume nothing about its
 Your deliverable is the folder itself, restructured into a package, plus a short report of what
 you did and what still needs a human decision.
 
+(Normally you are one stage of `compiler/compiler.run <trip-data-folder>`, which runs this prompt
+and then `compiler/compileTrivia.md` back to back and tells you the concrete folder to use. If
+you're reading this standalone instead, the folder is whatever `data/<trip-name>/` the admin
+pointed you at.)
+
 ---
 
 ## 0. Orient yourself first (read, don't skip)
@@ -119,8 +124,22 @@ Translate the extracted facts into the schema's shapes. The key mappings:
   `days` (dates) and `items` (ids) — that is what surfaces it in context in the app. Every
   referenced id/date must exist or the compile fails. `isTicket: true` only for scannable
   QR/barcode images (opens the full-screen ticket viewer); ordinary PDFs stay regular documents.
-  For N identical per-traveler reservation PDFs, include each one but name titles by traveler,
-  or include the one covering the whole party if there is a combined document.
+- **Tickets — one file per traveler + one "eTicket for all" per booking.** A person opening
+  their own ticket link must see **only their own ticket**, never the whole family's. So for
+  every flight/booking:
+  - Produce **one single-passenger file per traveler** and title it by name
+    (`elal-ticket-vlad.pdf` → "EL AL e-ticket — Vlad"). If a source PDF bundles several
+    passengers on separate pages, **split it by page** into one file per traveler (poppler's
+    `pdfseparate` + `pdfunite`, or `qpdf`/`gs`) so each per-name link resolves to just that
+    person. If the airline already issued per-traveler PDFs, use them as-is. Never point two
+    different per-name links at the same multi-passenger file.
+  - **Also** ship **one combined file per booking** with every passenger in it
+    (`elal-ticket-all.pdf`, built by `pdfunite`-ing the per-person files in `members` order),
+    titled with **"eTicket for all"** (e.g. "EL AL e-ticket — eTicket for all"). List it
+    **first** in that booking's group so it's the easy one-tap grab at the counter. Link the
+    combined file and every per-person file to the **same** `days`/`items` as the flight legs.
+  - For non-ticket per-traveler paperwork (identical reservation copies, insurance), one entry
+    named by traveler is enough, or the single whole-party document if the booking is combined.
 - **Checklist** (`checklist.yaml`, top-level `checklist:` section only — never also in
   trip.yaml): seed it from the materials — online check-in per flight (opens 24 h before, `due`
   the day before), reconfirm tour pickups, visa/insurance validity, passports, install-the-app,
@@ -174,6 +193,21 @@ data/<trip-name>/
   review every hit — geocoders confidently return wrong places; delete or correct bad entries
   (a `null` value means "don't retry"). Flag unresolved locations in your report; the family can
   also drop pins in-app later.
+- **Map day-signs group by area and show a range of days — author coords so they read cleanly.**
+  The dashboard map no longer labels each pin with a bare day number. It clusters activities by
+  on-screen proximity into one badge per geographic **area**, labelled with the **range of days**
+  spent there: days 3, 4, 5 in one city read as `3-5`. If the trip **leaves an area and returns**,
+  that area shows each stay as its own range sign (`3-5` and `9-10`), all drawn stacked at the
+  area so every stay stays visible and no day is lost. This is all derived
+  automatically — you never author the signs — but it only reads cleanly when the itinerary is
+  built right: (a) put every activity on the **correct day** (the day number is what the range is
+  built from), and (b) give every activity in a stay `coords` (or a geocodable `location`) **near
+  the others in that city**, so they collapse into one area marker instead of scattering into lone
+  single-day pins. A day trip out of town (an elephant park, a marine-park boat tour) that sits
+  well away from the city center is expected to get its own marker — that is correct, not a bug.
+  When two areas' markers do land close together, the app automatically nudges them to opposite
+  sides so their day-signs never hide each other — you don't need to tweak coords to avoid overlap;
+  just give real locations and the map lays the signs out.
 - The basemap tiles and the destination hero photo are fetched automatically and idempotently by
   the build (`ensureBasemap`/`ensureHero` inside `build-trip`). You don't create them — just make
   sure `trip.destination` is set. Offline builds simply skip them and reuse whatever exists.
@@ -223,7 +257,11 @@ Finish by writing `data/<trip-name>/REPORT.md`:
 - [ ] `compileTripDir('data/<trip-name>')` passes with zero errors.
 - [ ] Every booking confirmation in the sources is reflected as a transfer/activity **and** a
       linked document; confirmation codes captured.
+- [ ] Each traveler's ticket link opens **only their own** ticket (multi-passenger PDFs split
+      per traveler), **plus** one combined "eTicket for all" file per booking listed first.
 - [ ] Every trip day exists with at least a title and the known items in order.
+- [ ] Activities in each stay carry `coords`/`location` near one another, so the map groups them
+      into one area badge with a clean day-range sign (revisited areas show a range per stay).
 - [ ] Checklist seeded with dated before/during tasks (check-ins, reconfirmations, packing).
 - [ ] Originals intact under `sources/`; nothing outside `data/<trip-name>/` was modified.
 - [ ] `REPORT.md` written, conflicts and open questions listed.

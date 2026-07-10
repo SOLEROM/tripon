@@ -1,13 +1,15 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, resolve, sep } from 'node:path'
 import { parse } from 'yaml'
 import { z, ZodError } from 'zod'
 import { normalizeLocationKey } from '../app/src/logic/geo'
 import {
   geoPointSchema,
+  triviaSchema,
   tripSchema,
   type GeoPoint,
   type Trip,
+  type Trivia,
 } from '../app/src/schema/trip'
 
 /** Compile a trip data package directory: trip.yaml (+ optional
@@ -163,6 +165,52 @@ export function readHeroManifest(tripDir: string): HeroManifest | null {
   return parsed.data
 }
 
+/** Trivia folder inside the trip package: one YAML file per day named by its
+ *  ISO date (`trivia/2026-08-05.yaml`) plus an optional `trivia/debug.yaml`
+ *  fallback, each a `facts:` list of strings. The compiler bakes them into
+ *  trip.json as `trip.trivia`; the home screen shows a random one under the
+ *  hero. (The per-trip *generation* of these facts is future compile-step work
+ *  — for now demo1 ships hand-written mocks.) */
+export const TRIVIA_DIR = 'trivia'
+
+const triviaFileSchema = z.object({
+  facts: z.array(z.string().min(1)).min(1),
+})
+
+export function readTrivia(tripDir: string): Trivia | undefined {
+  const dir = join(tripDir, TRIVIA_DIR)
+  if (!existsSync(dir)) return undefined
+  const files = readdirSync(dir)
+    .filter((f) => /\.ya?ml$/i.test(f))
+    .sort()
+  if (files.length === 0) return undefined
+
+  const byDate: Record<string, string[]> = {}
+  let debug: string[] = []
+  for (const name of files) {
+    const stem = name.replace(/\.ya?ml$/i, '')
+    const raw = parseFile(join(dir, name), `${TRIVIA_DIR}/${name}`)
+    const parsed = triviaFileSchema.safeParse(raw)
+    if (!parsed.success) {
+      throw new TripCompileError(
+        `${TRIVIA_DIR}/${name} is not a valid trivia file (expected a "facts:" list of non-empty strings):\n${formatZodError(parsed.error)}`,
+      )
+    }
+    if (stem === 'debug') {
+      debug = parsed.data.facts
+      continue
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(stem)) {
+      throw new TripCompileError(
+        `${TRIVIA_DIR}/${name}: trivia files are named by day ("YYYY-MM-DD.yaml") or "debug.yaml"`,
+      )
+    }
+    byDate[stem] = parsed.data.facts
+  }
+  // re-validate through the schema so the emitted shape is guaranteed valid
+  return triviaSchema.parse({ byDate, debug })
+}
+
 /** The compiler "fills in" activity coordinates: an activity that has a
  *  free-text `location` but no explicit `coords` in the YAML picks them up
  *  from the package's geocache. Explicit YAML coords always win. */
@@ -207,7 +255,11 @@ export function compileTripDir(tripDir: string): CompiledTrip {
       `trip config failed schema validation:\n${formatZodError(result.error)}`,
     )
   }
-  const trip = fillCoordsFromGeocache(result.data, readGeocache(tripDir))
+  const withCoords = fillCoordsFromGeocache(result.data, readGeocache(tripDir))
+  // fun-fact trivia authored under trivia/ rides along in trip.json; hero
+  // handling below spreads `...trip`, so it survives every return path
+  const trivia = readTrivia(tripDir)
+  const trip = trivia ? { ...withCoords, trivia } : withCoords
 
   const root = resolve(tripDir)
   const assetFiles: string[] = []

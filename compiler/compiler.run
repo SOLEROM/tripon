@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# TripOn raw-trip compiler pipeline.
+#   compiler/compiler.run <trip-data-folder>
+#   compiler/compiler.run <trip-data-folder> --permission-mode bypassPermissions
+#
+# Runs every compiler/compile*.md prompt file, in filename order, against one
+# raw trip-data folder. The order matters: compilePrompt.md turns raw material
+# (booking PDFs, planning docs, spreadsheets, …) into a trip.yaml/checklist.yaml
+# package first; compileTrivia.md then adds trivia/ on top of the itinerary it
+# produced. Add a new compiler/compileFoo.md and it joins the pipeline
+# automatically — this script is only the sequencer, all the authoring
+# judgment lives in the *.md files (each is a self-contained instruction set
+# for a Claude Code agent, run headless via `claude -p`).
+#
+# The target folder is real trip data (personal documents): data/ is
+# gitignored and never uploaded. compiler/ — this script and the prompt files
+# — is committed, since it holds no trip data itself.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+TRIP_DIR="${1:-}"
+if [[ -z "$TRIP_DIR" || "$TRIP_DIR" == -* ]]; then
+  awk '/^#/{print; next} {exit}' "$0"
+  exit 1
+fi
+shift
+
+if [[ ! -d "$TRIP_DIR" ]]; then
+  echo "[compiler.run] no such folder: $TRIP_DIR" >&2
+  exit 1
+fi
+
+# acceptEdits auto-accepts the file writes this pipeline exists to make, but
+# still gates anything else the agent might try. Pass --permission-mode
+# bypassPermissions yourself for a fully unattended run (no TTY to answer
+# prompts) — only do that for a folder you trust, same as any local script.
+PERMISSION_MODE="acceptEdits"
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --permission-mode) PERMISSION_MODE="${2:-}"; shift 2 ;;
+    --permission-mode=*) PERMISSION_MODE="${1#--permission-mode=}"; shift ;;
+    *)
+      echo "[compiler.run] unknown argument: $1" >&2
+      exit 1
+      ;;
+  esac
+done
+
+TRIP_DIR_ABS="$(cd "$TRIP_DIR" && pwd)"
+TRIP_NAME="$(basename "$TRIP_DIR_ABS")"
+
+shopt -s nullglob
+STAGES=(compiler/compile*.md)
+shopt -u nullglob
+if [[ ${#STAGES[@]} -eq 0 ]]; then
+  echo "[compiler.run] no compiler/compile*.md prompt files found" >&2
+  exit 1
+fi
+
+echo "[compiler.run] trip: $TRIP_NAME  (folder: $TRIP_DIR_ABS)"
+echo "[compiler.run] stages: ${STAGES[*]#compiler/}"
+
+for stage in "${STAGES[@]}"; do
+  echo
+  echo "[compiler.run] === running $stage ==="
+  prompt="$(cat "$stage")
+
+---
+
+You are running as one stage of the automated compiler pipeline
+(compiler/compiler.run), not an interactive session. The raw/target trip-data
+folder for this run is:
+
+  $TRIP_DIR_ABS
+
+Wherever the instructions above say \`data/<trip-name>\`, use this exact
+folder — the trip name is \`$TRIP_NAME\`. Work autonomously end to end; if you
+hit a genuine ambiguity you cannot resolve, note it in your report rather than
+pausing to ask a question that has no one to answer it."
+
+  claude -p "$prompt" \
+    --permission-mode "$PERMISSION_MODE" \
+    --add-dir "$TRIP_DIR_ABS"
+done
+
+echo
+echo "[compiler.run] done — review $TRIP_DIR_ABS/REPORT.md, then:"
+echo "[compiler.run]   ./run.sh --trip $TRIP_NAME --dev"
