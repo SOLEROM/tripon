@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { openApp, RELAY_URL } from './helpers'
+import { nav, openApp, RELAY_URL } from './helpers'
 
 // Stage 2 done-when: a hotel PDF, a flight QR and a map screenshot open and
 // are reachable from both the document list and their linked itinerary items.
@@ -74,6 +74,55 @@ test('dashboard surfaces documents for today', async ({ page }) => {
   const today = page.getByTestId('today-docs')
   await expect(today).toContainText('Riva Surya')
   await expect(today).toContainText('arrivals map')
+})
+
+test('starred documents appear as icon quick links on the home screen', async ({
+  page,
+}) => {
+  await openApp(page, { now: '2026-08-05T10:00', path: '/documents' })
+
+  // star the hotel PDF and the boarding QR
+  await page.getByTestId('doc-fav-hotel-bkk-confirmation').click()
+  await page.getByTestId('doc-fav-ticket-flight-tlv-bkk').click()
+  await expect(
+    page.getByTestId('doc-fav-hotel-bkk-confirmation'),
+  ).toHaveAttribute('aria-pressed', 'true')
+
+  // home shows both as icon-only quick links (title = accessible name only)
+  await nav(page, 'Home').click()
+  const quick = page.getByTestId('fav-docs')
+  await expect(quick.getByRole('link')).toHaveCount(2)
+  await quick.getByRole('link', { name: /Boarding QR/ }).click()
+  await expect(page.getByTestId('ticket-viewer')).toBeVisible()
+
+  // the selection is persisted on the device: still there after a fresh load
+  await openApp(page, { now: '2026-08-05T10:00', path: '/documents' })
+  const hotelStar = page.getByTestId('doc-fav-hotel-bkk-confirmation')
+  await expect(hotelStar).toHaveAttribute('aria-pressed', 'true')
+
+  // unstarring drops the quick link from home
+  await hotelStar.click()
+  await nav(page, 'Home').click()
+  await expect(quick.getByRole('link')).toHaveCount(1)
+})
+
+test('starred links appear as icon quick links on the home screen', async ({
+  page,
+}) => {
+  await openApp(page, { now: '2026-08-05T10:00', path: '/links' })
+  await page
+    .getByTestId('link-row')
+    .filter({ hasText: 'Grab (taxi app)' })
+    .getByTestId('link-fav')
+    .click()
+
+  await nav(page, 'Home').click()
+  const shortcut = page
+    .getByTestId('fav-docs')
+    .getByRole('link', { name: /Grab \(taxi app\)/ })
+  // opens the external URL in the system browser, straight from home
+  await expect(shortcut).toHaveAttribute('href', 'https://www.grab.com/th/en/')
+  await expect(shortcut).toHaveAttribute('target', '_blank')
 })
 
 test('uploading from the docs view saves into the package documents folder and shows its path', async ({

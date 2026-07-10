@@ -6,6 +6,7 @@ import { DayTaskSection } from '../components/TaskSection'
 import { useTrip } from '../lib/TripContext'
 import { dayNumber } from '../logic/dashboard'
 import { formatDateShort } from '../logic/datetime'
+import { hotelForNight } from '../logic/hotels'
 import { useAppState } from '../state/StateContext'
 import { S } from '../strings'
 import type { Trip } from '../schema/trip'
@@ -51,10 +52,37 @@ export function DayView() {
           </div>
         </section>
       ))}
+      <StayIn date={day.date} />
       <DayTaskSection day={day} />
       <NoteSection target={{ kind: 'day', date: day.date }} />
       <DayNav trip={trip} dayIndex={dayIndex} position="bottom" />
     </div>
+  )
+}
+
+/** Where the family sleeps tonight, after the day's last block — nothing on
+ *  nights without a booked hotel (a night flight, home again). Links to the
+ *  Hotels panel. */
+function StayIn({ date }: { date: string }) {
+  const trip = useTrip()
+  const stay = hotelForNight(trip.hotels, date)
+  if (!stay) return null
+
+  return (
+    <section className="section-gap" data-testid="stay-in">
+      <div className="row-list">
+        <Link className="row stay-in" to="/hotels">
+          <span className="row-time">🏨</span>
+          <span className="row-body">
+            <span className="row-sub">{S.stayInLabel}</span>
+            <span className="row-title" dir="auto">
+              {stay.name}
+            </span>
+          </span>
+          <span className="chevron">›</span>
+        </Link>
+      </div>
+    </section>
   )
 }
 

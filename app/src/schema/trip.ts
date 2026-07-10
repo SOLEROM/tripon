@@ -198,6 +198,74 @@ export const linkSchema = z.object({
 })
 export type LinkEntry = z.infer<typeof linkSchema>
 
+/** A booked overnight stay: the family sleeps here every night from
+ *  `checkIn` (inclusive) to `checkOut` (exclusive). Listed in the Hotels
+ *  panel and shown as the "staying tonight" line on each day's screen;
+ *  `cancelBy` (the last free-cancellation day) becomes a derived checklist
+ *  task at load time (logic/hotels.ts). Every field is editable on-device
+ *  through the trip-config editor. */
+export const hotelSchema = z.object({
+  id: idSlug,
+  name: z.string().min(1),
+  address: z.string().optional(),
+  /** the hotel's own website (or its booking page) */
+  url: safeUrl.optional(),
+  checkIn: isoDate,
+  checkOut: isoDate,
+  /** free text ("THB 14,973 · ₪1,354") — fill in later from the edit view */
+  price: z.string().optional(),
+  /** last day cancellation is free — the red deadline in the Hotels panel */
+  cancelBy: isoDate.optional(),
+  /** booking-confirmation entry in documents: */
+  documentId: idSlug.optional(),
+  confirmation: z.string().optional(),
+  notes: z.string().optional(),
+})
+export type Hotel = z.infer<typeof hotelSchema>
+
+/** One dialable emergency number on the Emergency pack screen (police,
+ *  ambulance, tourist police, the travel agent's hotline, …). `phone` is
+ *  free text as printed — the app derives the tel: link from its digits. */
+export const emergencyNumberSchema = z.object({
+  label: z.string().min(1),
+  phone: z.string().min(1),
+  notes: z.string().optional(),
+})
+export type EmergencyNumber = z.infer<typeof emergencyNumberSchema>
+
+/** Emergency pack (the 🆘 panel): everything the family needs in a bad
+ *  moment, all offline — emergency numbers, travel insurance, the embassy
+ *  and free-text medical notes (tonight's hotel is derived from `hotels:`).
+ *  Every field is optional and editable in-app through the trip-config
+ *  editor; the compiler fills only facts it is 100% sure about and leaves
+ *  the rest for the family. */
+export const emergencyInfoSchema = z.object({
+  numbers: z.array(emergencyNumberSchema).default([]),
+  insurance: z
+    .object({
+      provider: z.string().optional(),
+      policyNumber: z.string().optional(),
+      /** the insurer's 24h assistance line, free text as printed */
+      phone: z.string().optional(),
+      /** the policy document's entry in documents: */
+      documentId: idSlug.optional(),
+      notes: z.string().optional(),
+    })
+    .optional(),
+  embassy: z
+    .object({
+      name: z.string().optional(),
+      address: z.string().optional(),
+      phone: z.string().optional(),
+      url: safeUrl.optional(),
+      notes: z.string().optional(),
+    })
+    .optional(),
+  /** allergies, medication, blood types — free text, renders dir="auto" */
+  medicalNotes: z.string().optional(),
+})
+export type EmergencyInfo = z.infer<typeof emergencyInfoSchema>
+
 /** The app areas whose editing the parental lock can allow or deny per tab
  *  while it is engaged (Settings → Editing permissions). Parent mode always
  *  has full editing; these only matter for family members who have not drawn
@@ -290,6 +358,8 @@ export const tripSchema = z
     trip: tripMetaSchema,
     days: z.array(daySchema).min(1),
     documents: z.array(documentSchema).default([]),
+    hotels: z.array(hotelSchema).default([]),
+    emergency: emergencyInfoSchema.optional(),
     checklist: z.array(checklistItemSchema).default([]),
     links: z.array(linkSchema).default([]),
     parentalLock: parentalLockSchema.optional(),
@@ -384,6 +454,41 @@ export const tripSchema = z
         }
       })
     })
+
+    const hotelIds = new Set<string>()
+    data.hotels.forEach((h, i) => {
+      if (hotelIds.has(h.id)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['hotels', i, 'id'],
+          message: `duplicate hotel id "${h.id}"`,
+        })
+      }
+      hotelIds.add(h.id)
+      if (h.checkOut <= h.checkIn) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['hotels', i, 'checkOut'],
+          message: `hotel "${h.id}" checkOut must be after checkIn (at least one night)`,
+        })
+      }
+      if (h.documentId && !docIds.has(h.documentId)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['hotels', i, 'documentId'],
+          message: `hotel "${h.id}" links to unknown document "${h.documentId}"`,
+        })
+      }
+    })
+
+    const insuranceDoc = data.emergency?.insurance?.documentId
+    if (insuranceDoc && !docIds.has(insuranceDoc)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['emergency', 'insurance', 'documentId'],
+        message: `emergency insurance links to unknown document "${insuranceDoc}"`,
+      })
+    }
 
     const checkIds = new Set<string>()
     data.checklist.forEach((c, i) => {

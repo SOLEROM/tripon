@@ -21,8 +21,10 @@ test('checking an item persists across reload and updates the dashboard', async 
   page,
 }) => {
   await openApp(page, { now: '2026-08-01T10:00' })
+  // 6 open fixture tasks + 2 derived hotel-cancellation deadlines in the
+  // 'before' phase (the third demo1 hotel's deadline falls mid-trip)
   await expect(page.getByTestId('checklist-summary')).toContainText(
-    '6 things left to do',
+    '8 things left to do',
   )
 
   await page.goto('/?now=2026-08-01T10:00&relay=http://localhost:9099#/checklist')
@@ -38,7 +40,7 @@ test('checking an item persists across reload and updates the dashboard', async 
   // dashboard count reflects it
   await nav(page, 'Home').click()
   await expect(page.getByTestId('checklist-summary')).toContainText(
-    '5 things left to do',
+    '7 things left to do',
   )
 
   // un-check restores the count

@@ -236,6 +236,7 @@ export function ItemList({
   adds,
   summary,
   typeChip,
+  openIndex,
   children,
 }: {
   path: ConfigPath
@@ -243,6 +244,8 @@ export function ItemList({
   adds: AddSpec[]
   summary: (item: unknown, i: number) => string
   typeChip?: (item: unknown) => string
+  /** render this item expanded (a deep link targets it, e.g. ?item=<id>) */
+  openIndex?: number
   children: (item: unknown, i: number) => ReactNode
 }) {
   const { h } = useFormCtx()
@@ -259,7 +262,12 @@ export function ItemList({
         const slug = itemPath.join('-')
         const chip = typeChip?.(item)
         return (
-          <details className="form-item" key={i} data-testid={`item-${slug}`}>
+          <details
+            className="form-item"
+            key={i}
+            data-testid={`item-${slug}`}
+            open={openIndex === i || undefined}
+          >
             <summary>
               {chip && <span className="item-type">{chip}</span>}
               <span className="item-summary" dir="auto">

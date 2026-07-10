@@ -1,8 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTrip } from '../lib/TripContext'
+import {
+  docEmoji,
+  resolveFavorites,
+  toggleFavorite,
+} from '../logic/favorites'
 import { docFileType } from '../logic/fileType'
 import { documentCategories } from '../schema/trip'
+import { getDocFavorites, setDocFavorites } from '../state/appDb'
 import { useAppState } from '../state/StateContext'
 import {
   fetchUploadInfo,
@@ -12,9 +18,36 @@ import {
 import { S } from '../strings'
 
 /** Offline document hub (stage 2): everything grouped by category, plus
- *  uploads into the trip package on the home server. */
+ *  uploads into the trip package on the home server. Starring a row pins
+ *  the document to the home screen as a quick link (a device preference). */
 export function Documents() {
   const trip = useTrip()
+
+  const [favorites, setFavorites] = useState<readonly string[]>([])
+  useEffect(() => {
+    let cancelled = false
+    getDocFavorites()
+      .then((saved) => {
+        if (!cancelled) setFavorites(resolveFavorites(saved))
+      })
+      .catch((e: unknown) => {
+        // stars just render unset — not worth blocking the document list over
+        console.error('[docs] could not read the favorite documents:', e)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const toggleDocStar = (docId: string) => {
+    setFavorites((prev) => {
+      const next = toggleFavorite(prev, docId)
+      setDocFavorites(next).catch((e: unknown) => {
+        console.error('[docs] could not save the favorite documents:', e)
+      })
+      return next
+    })
+  }
 
   return (
     <div data-testid="documents">
@@ -38,29 +71,47 @@ export function Documents() {
             <div className="row-list">
               {docs.map((doc) => {
                 const type = docFileType(doc.file)
+                const isFav = favorites.includes(doc.id)
                 return (
-                  <Link
+                  // a div so the star button isn't nested inside the <a>
+                  <div
                     className={doc.isTicket ? 'row ink' : 'row'}
                     key={doc.id}
-                    to={doc.isTicket ? `/ticket/${doc.id}` : `/documents/${doc.id}`}
-                    data-testid="doc-row"
                   >
-                    <span className="row-time">
-                      {doc.isTicket ? '🎫' : cat === 'maps' ? '🗺️' : '📄'}
-                    </span>
-                    <span className="row-body">
-                      <span className="row-title" dir="auto">
-                        {doc.title}
+                    <Link
+                      className="link-row-main"
+                      to={doc.isTicket ? `/ticket/${doc.id}` : `/documents/${doc.id}`}
+                      data-testid="doc-row"
+                    >
+                      <span className="row-time">{docEmoji(doc)}</span>
+                      <span className="row-body">
+                        <span className="row-title" dir="auto">
+                          {doc.title}
+                        </span>
                       </span>
-                    </span>
-                    {type && (
-                      <span className="doc-type" data-testid="doc-type">
-                        <span aria-hidden="true">{type.icon}</span>
-                        {type.ext}
-                      </span>
-                    )}
-                    <span className="chevron">›</span>
-                  </Link>
+                      {type && (
+                        <span className="doc-type" data-testid="doc-type">
+                          <span aria-hidden="true">{type.icon}</span>
+                          {type.ext}
+                        </span>
+                      )}
+                    </Link>
+                    <button
+                      type="button"
+                      className={isFav ? 'doc-fav-btn is-fav' : 'doc-fav-btn'}
+                      aria-pressed={isFav}
+                      aria-label={
+                        isFav ? S.favUnmark(doc.title) : S.favMark(doc.title)
+                      }
+                      title={
+                        isFav ? S.favUnmark(doc.title) : S.favMark(doc.title)
+                      }
+                      data-testid={`doc-fav-${doc.id}`}
+                      onClick={() => toggleDocStar(doc.id)}
+                    >
+                      {isFav ? '★' : '☆'}
+                    </button>
+                  </div>
                 )
               })}
             </div>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { docFileType } from './fileType'
+import { docFileType, fileBasename, isDownloadFile } from './fileType'
 
 describe('docFileType', () => {
   it('recognises pdf', () => {
@@ -43,5 +43,26 @@ describe('docFileType', () => {
 
   it('handles non-latin file names', () => {
     expect(docFileType('documents/הזמנה חדשה.pdf')).toEqual({ ext: 'PDF', icon: '📕' })
+  })
+})
+
+describe('isDownloadFile', () => {
+  it('flags office formats the app cannot render itself', () => {
+    for (const ext of ['doc', 'docx', 'xls', 'xlsx', 'odt', 'ods', 'rtf', 'csv']) {
+      expect(isDownloadFile(`documents/plan.${ext}`)).toBe(true)
+    }
+  })
+
+  it('leaves inline-renderable formats to the in-app viewer', () => {
+    expect(isDownloadFile('documents/hotel.pdf')).toBe(false)
+    expect(isDownloadFile('maps/arrivals.png')).toBe(false)
+    expect(isDownloadFile('documents/notes.txt')).toBe(false)
+  })
+})
+
+describe('fileBasename', () => {
+  it('returns the name inside the package folder', () => {
+    expect(fileBasename('documents/v1.2/הזמנה חדשה.pdf')).toBe('הזמנה חדשה.pdf')
+    expect(fileBasename('plan.docx')).toBe('plan.docx')
   })
 })

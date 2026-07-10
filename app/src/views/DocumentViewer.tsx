@@ -2,12 +2,13 @@ import { Link, useParams } from 'react-router-dom'
 import { useTrip } from '../lib/TripContext'
 import { findItemDay } from '../logic/dashboard'
 import { formatDateShort } from '../logic/datetime'
+import { fileBasename, isDownloadFile } from '../logic/fileType'
 import { S } from '../strings'
 
 const IMAGE_EXT = /\.(png|jpe?g|webp|gif|svg)$/i
 
-/** Inline viewer for a bundled document (PDF in a frame, images inline),
- *  with jumps to the days/items it's linked to. */
+/** Inline viewer for a bundled document (PDF in a frame, images inline,
+ *  office files as a download), with jumps to the days/items it's linked to. */
 export function DocumentViewer() {
   const trip = useTrip()
   const { id } = useParams<{ id: string }>()
@@ -18,6 +19,7 @@ export function DocumentViewer() {
   }
   const url = `trip/${doc.file}`
   const isImage = IMAGE_EXT.test(doc.file)
+  const isDownload = isDownloadFile(doc.file)
 
   return (
     <div data-testid="document-viewer">
@@ -34,6 +36,13 @@ export function DocumentViewer() {
 
       {isImage ? (
         <img className="doc-image" src={url} alt={doc.title} data-testid="doc-image" />
+      ) : isDownload ? (
+        <div className="card" data-testid="doc-download">
+          <p className="muted">{S.docDownloadHint}</p>
+          <a className="btn" href={url} download={fileBasename(doc.file)}>
+            ⬇️ {S.docDownload}
+          </a>
+        </div>
       ) : (
         <iframe className="doc-frame" src={url} title={doc.title} data-testid="doc-frame" />
       )}

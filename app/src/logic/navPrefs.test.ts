@@ -35,8 +35,10 @@ describe('DEFAULT_NAV_PREFS', () => {
     }
   })
 
-  it('keeps the bottom bar as before: trip config starts side-only', () => {
+  it('keeps the bottom bar as before: trip config, hotels and emergency start side-only', () => {
     expect(DEFAULT_NAV_PREFS.tripConfig).toBe('side')
+    expect(DEFAULT_NAV_PREFS.hotels).toBe('side')
+    expect(DEFAULT_NAV_PREFS.emergency).toBe('side')
     expect(DEFAULT_NAV_PREFS.home).toBe('both')
     expect(DEFAULT_NAV_PREFS.settings).toBe('both')
   })
@@ -84,13 +86,15 @@ describe('panelsFor', () => {
     const side = panelsFor(prefs, 'side').map((p) => p.id)
 
     expect(bottom).toEqual(['home', 'itinerary', 'checklist', 'links', 'settings'])
-    // 'both' panels appear in the side menu too
+    // 'both' panels appear in the side menu too, plus the side-only ones
     expect(side).toEqual([
       'home',
       'itinerary',
       'documents',
       'checklist',
       'links',
+      'hotels',
+      'emergency',
       'settings',
       'tripConfig',
     ])

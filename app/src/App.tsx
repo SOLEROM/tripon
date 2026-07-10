@@ -22,6 +22,8 @@ import { Dashboard } from './views/Dashboard'
 import { DayView } from './views/DayView'
 import { Documents } from './views/Documents'
 import { DocumentViewer } from './views/DocumentViewer'
+import { Emergency } from './views/Emergency'
+import { Hotels } from './views/Hotels'
 import { Itinerary } from './views/Itinerary'
 import { ItemDetail } from './views/ItemDetail'
 import { Links } from './views/Links'
@@ -65,6 +67,8 @@ function Shell() {
           <Route path="/checklist" element={<Checklist />} />
           <Route path="/checklist/new" element={<TaskNew />} />
           <Route path="/links" element={<Links />} />
+          <Route path="/hotels" element={<Hotels />} />
+          <Route path="/emergency" element={<Emergency />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/settings/sync" element={<Settings openTopic="sync" />} />
           <Route path="/settings/hotel" element={<Settings openTopic="hotel" />} />

@@ -411,6 +411,43 @@ h2 {
   opacity: 1;
 }
 
+/* ---- favorite documents: icon-only quick links under the trivia box ---- */
+.fav-docs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  margin-bottom: 0.8rem;
+}
+.fav-docs .fav-doc {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15rem;
+  width: 3rem;
+  height: 3rem;
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-card);
+  text-decoration: none;
+}
+.fav-docs .fav-doc .fav-doc-icon { font-size: 1.2rem; line-height: 1; }
+/* the title's initials — the second hint that tells two same-kind docs apart */
+.fav-docs .fav-doc .fav-doc-hint {
+  font-size: 0.5rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  color: var(--text-muted);
+}
+.fav-docs .fav-doc.ink {
+  background: var(--accent-ink);
+  border-color: var(--accent-ink);
+}
+.fav-docs .fav-doc.ink .fav-doc-hint { color: rgba(246, 239, 227, 0.75); }
+.fav-docs .fav-doc:active { background: var(--bg-inset); }
+
 /* ============ list rows ============ */
 .row-list .row {
   display: flex;
@@ -452,6 +489,25 @@ h2 {
 }
 
 .row .chevron { color: var(--text-faint); }
+
+/* star toggle that pins a document to the home screen; the row is a div
+   and the link a flex child so the button isn't nested inside the <a> */
+.row .doc-fav-btn {
+  flex: none;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  font-size: 1.25rem;
+  line-height: 1;
+  padding: 0.3rem 0.4rem;
+  margin: -0.3rem -0.4rem;
+  border-radius: var(--radius-sm);
+  color: var(--text-faint);
+}
+.row-list .row.ink .doc-fav-btn { color: rgba(246, 239, 227, 0.55); }
+.row .doc-fav-btn.is-fav { color: var(--accent); }
+.row.ink .doc-fav-btn.is-fav { color: var(--accent-gold); }
+.row .doc-fav-btn:active { background: var(--bg-inset); }
 
 /* document file-type badge on the row's main line (PDF, JPG, …) */
 .row .doc-type {
@@ -591,6 +647,67 @@ h2 {
   flex-shrink: 0; font-size: 0.72rem; color: var(--text-muted);
   border: 1px solid var(--border); border-radius: 8px; padding: 0.2rem 0.5rem;
 }
+
+/* ============ hotels (overnight stays) ============ */
+.hotel-card h2 { margin: 0; }
+.hotel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-bottom: 0.35rem;
+}
+.hotel-edit { flex-shrink: 0; white-space: nowrap; }
+.hotel-dates { margin: 0; font-weight: 600; }
+.hotel-stay-sub { margin: 0.1rem 0 0; color: var(--text-muted); font-size: 0.8rem; }
+/* label/value facts, visually separated from the stay line */
+.hotel-kv { margin-top: 0.55rem; border-top: 1px solid var(--border); padding-top: 0.25rem; }
+.hotel-kv .kv-value.muted { color: var(--text-faint); }
+.hotel-notes {
+  margin: 0.55rem 0 0;
+  border-top: 1px solid var(--border);
+  padding-top: 0.55rem;
+  color: var(--text-body);
+  font-size: 0.85rem;
+}
+.hotel-cancel {
+  display: block;
+  margin-top: 0.6rem;
+  color: var(--bad);
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+.hotel-cancel.done { color: var(--good); font-weight: 500; }
+.hotel-links { margin-top: 0.55rem; }
+/* ?focus=<task> deep links (hotel cancellation → its checklist task) */
+.focus-flash { animation: focus-flash 2.4s ease-out; }
+@keyframes focus-flash {
+  0%, 55% { box-shadow: inset 0 0 0 2px var(--accent); }
+  100% { box-shadow: inset 0 0 0 2px transparent; }
+}
+
+/* ============ emergency pack (the 🆘 panel) ============ */
+.emergency-card h2 { margin: 0 0 0.4rem; }
+.emergency-card p { margin: 0.15rem 0; }
+.emergency-strong { font-weight: 600; }
+.emergency-number { margin: 0.45rem 0; }
+.emergency-call {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--bad);
+  border-radius: 10px;
+  color: var(--bad);
+  font-weight: 600;
+}
+/* nothing dialable in the text — same row, not a button */
+.emergency-call.static { border-color: var(--border); color: inherit; }
+.emergency-call-label { flex: 1; min-width: 0; }
+.emergency-call-number { white-space: nowrap; }
+.emergency-number-notes { font-size: 0.8rem; margin: 0.15rem 0 0; }
+.emergency-medical { white-space: pre-wrap; }
+.emergency-offline-note { font-size: 0.8rem; margin-top: 0.8rem; }
 
 /* ============ notes ============ */
 .note-bubble {

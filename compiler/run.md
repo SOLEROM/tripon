@@ -75,7 +75,9 @@ files** and merge them into the existing package with `Edit`-sized changes, not 
   also beats a staler one for the same fact. Update the value, update its `# source:` comment.
 - New bookings → new transfers/activities *plus* their documents (split per traveler + the
   combined "eTicket for all", exactly as `compilePrompt.md` §2 demands) *plus* any checklist
-  items they imply (online check-in, reconfirmation).
+  items they imply (online check-in, reconfirmation). A new hotel confirmation also gets its
+  `hotels:` entry (with `cancelBy`); a new insurance policy updates `emergency:` — still under
+  the 100%-certain bar from `compilePrompt.md` §2.
 - Trivia follows the itinerary: a **new day** gets its `trivia/<date>.yaml`; a day whose place
   or theme materially changed gets its facts rewritten; a removed day's file is deleted;
   untouched days keep their files byte-identical.

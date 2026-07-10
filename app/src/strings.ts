@@ -19,6 +19,8 @@ export const S = {
     documents: 'Docs',
     checklist: 'Tasks',
     links: 'Links',
+    hotels: 'Hotels',
+    emergency: 'SOS',
     settings: 'Settings',
     tripConfig: 'Trip config',
   } as Record<PanelId, string>,
@@ -56,6 +58,11 @@ export const S = {
   // home-screen trivia box ("Did you know?"), under the hero
   triviaKicker: 'Did you know?',
   triviaShuffle: 'Show another fun fact',
+
+  // favorites (documents + links): icon quick links under the trivia box
+  dashFavorites: 'Favorites',
+  favMark: (title: string) => `Pin “${title}” to the home screen`,
+  favUnmark: (title: string) => `Unpin “${title}” from the home screen`,
 
   // destination map (dashboard card)
   mapTitle: 'Trip map',
@@ -134,6 +141,9 @@ export const S = {
     general: 'General',
   } as Record<string, string>,
   docNotFound: 'No such document.',
+  docDownloadHint:
+    'This file type opens in another app on your phone. It is bundled with the trip, so this works offline too.',
+  docDownload: 'Open file',
   ticketBrightnessHint: 'Turn screen brightness up before scanning',
   ticketTapToClose: 'Tap anywhere to close',
   docUploadTitle: 'Add files',
@@ -198,6 +208,47 @@ export const S = {
   linksAddUnlock: 'Unlock parent mode',
   linksInvalidUrl:
     'That URL cannot be opened — links must be http(s) or a maps deep link.',
+
+  // hotels (overnight stays)
+  hotelsTitle: 'Hotels',
+  hotelsEmpty:
+    'No hotels in this trip yet — add them under Trip config → Hotels.',
+  hotelsEdit: 'Edit',
+  hotelsEditLabel: (name: string) => `Edit ${name}`,
+  hotelsNights: (n: number) => (n === 1 ? '1 night' : `${n} nights`),
+  hotelsDays: (first: number, last: number) =>
+    first === last ? `Day ${first}` : `Days ${first}–${last}`,
+  hotelsAddress: 'Address',
+  hotelsPrice: 'Price',
+  hotelsPriceUnset: 'not filled in yet',
+  hotelsWebsite: 'Website',
+  hotelsBookingDoc: 'Booking confirmation',
+  hotelsConfirmationLabel: 'Confirmation',
+  hotelsConfirmation: (code: string) => `Confirmation ${code}`,
+  hotelsCancelBy: (date: string) => `Last day to cancel free: ${date}`,
+  hotelsCancelDone: 'cancellation deadline handled',
+  stayInLabel: 'Staying tonight',
+  hotelCancelTaskTitle: (name: string) =>
+    `Hotel “${name}” — last day to cancel free of charge`,
+
+  // emergency pack (the 🆘 panel)
+  emergencyTitle: 'Emergency pack',
+  emergencyEdit: 'Edit',
+  emergencyOffline: 'Everything on this screen is stored on this device and works offline.',
+  emergencyEmpty:
+    'No emergency info in this trip yet — tap Edit to add emergency numbers, insurance, embassy and medical notes.',
+  emergencyNumbersTitle: 'Emergency numbers',
+  emergencyCallLabel: (label: string) => `Call ${label}`,
+  emergencyStayTonight: 'Where we sleep tonight',
+  emergencyStayNext: (date: string) => `Next hotel — check-in ${date}`,
+  emergencyAllHotels: 'All hotels',
+  emergencyInsuranceTitle: 'Travel insurance',
+  emergencyPolicyNumber: (n: string) => `Policy ${n}`,
+  emergencyInsurancePhone: '24h assistance line',
+  emergencyInsuranceDoc: 'Policy document',
+  emergencyEmbassyTitle: 'Embassy',
+  emergencyWebsite: 'Website',
+  emergencyMedicalTitle: 'Medical notes',
 
   // notes
   notesTitle: 'Notes',
@@ -278,6 +329,8 @@ export const S = {
     trip: 'Trip',
     days: 'Days',
     documents: 'Documents',
+    hotels: 'Hotels',
+    emergency: 'Emergency',
     checklist: 'Checklist',
     links: 'Links',
   } as Record<string, string>,
@@ -300,6 +353,8 @@ export const S = {
     transfer: 'transfer',
     milestone: 'milestone',
     document: 'document',
+    hotel: 'hotel',
+    number: 'emergency number',
     task: 'task',
     link: 'link',
   } as Record<string, string>,
@@ -342,7 +397,20 @@ export const S = {
     url: 'Link (URL)',
     documentId: 'Linked document ID',
     itemId: 'Linked itinerary item ID',
+    address: 'Address',
+    checkIn: 'Check-in date',
+    checkOut: 'Check-out date',
+    price: 'Price',
+    cancelBy: 'Free cancellation until',
+    phone: 'Phone number',
+    provider: 'Insurance provider',
+    policyNumber: 'Policy number',
+    medicalNotes: 'Medical notes (allergies, medication, blood types)',
   } as Record<string, string>,
+  configEmergencyNumbers: 'Emergency numbers',
+  configEmergencyInsurance: 'Travel insurance',
+  configEmergencyEmbassy: 'Embassy',
+  configEmergencyMedical: 'Medical',
 
   // parental lock (child control for trip editing)
   lockExplain:

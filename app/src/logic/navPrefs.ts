@@ -14,6 +14,8 @@ export type PanelId =
   | 'documents'
   | 'checklist'
   | 'links'
+  | 'hotels'
+  | 'emergency'
   | 'settings'
   | 'tripConfig'
 
@@ -30,20 +32,25 @@ export const PANELS: readonly PanelDef[] = [
   { id: 'documents', path: '/documents', icon: '📄' },
   { id: 'checklist', path: '/checklist', icon: '✅' },
   { id: 'links', path: '/links', icon: '🔗' },
+  { id: 'hotels', path: '/hotels', icon: '🏨' },
+  { id: 'emergency', path: '/emergency', icon: '🆘' },
   { id: 'settings', path: '/settings', icon: '⚙️' },
   { id: 'tripConfig', path: '/trip-config', icon: '🧳' },
 ]
 
 export type NavPrefs = Readonly<Record<PanelId, PanelPlacement>>
 
-/** The bottom bar stays as it always was; the new trip-config panel starts in
- *  the side menu so six items don't become a cramped seven. */
+/** The bottom bar stays as it always was; the trip-config, hotels and
+ *  emergency panels start in the side menu so six items don't become a
+ *  cramped nine. */
 export const DEFAULT_NAV_PREFS: NavPrefs = {
   home: 'both',
   itinerary: 'both',
   documents: 'both',
   checklist: 'both',
   links: 'both',
+  hotels: 'side',
+  emergency: 'side',
   settings: 'both',
   tripConfig: 'side',
 }

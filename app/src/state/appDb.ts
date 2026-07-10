@@ -91,3 +91,27 @@ export async function setHomeOrder(order: unknown): Promise<void> {
   const db = await openAppDb()
   await db.put('settings', order, 'homeOrder')
 }
+
+/** Raw saved favorite-document ids (home-screen quick links) — validated by
+ *  logic/favorites.resolveFavorites, so this store treats it as opaque. */
+export async function getDocFavorites(): Promise<unknown> {
+  const db = await openAppDb()
+  return db.get('settings', 'docFavorites')
+}
+
+export async function setDocFavorites(favorites: unknown): Promise<void> {
+  const db = await openAppDb()
+  await db.put('settings', favorites, 'docFavorites')
+}
+
+/** Raw saved favorite-link keys (home-screen quick links) — validated by
+ *  logic/favorites.resolveFavorites, so this store treats it as opaque. */
+export async function getLinkFavorites(): Promise<unknown> {
+  const db = await openAppDb()
+  return db.get('settings', 'linkFavorites')
+}
+
+export async function setLinkFavorites(favorites: unknown): Promise<void> {
+  const db = await openAppDb()
+  await db.put('settings', favorites, 'linkFavorites')
+}

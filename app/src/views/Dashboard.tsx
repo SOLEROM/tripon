@@ -24,9 +24,22 @@ import {
   resolveHomeOrder,
   type HomeSectionId,
 } from '../logic/homeOrder'
+import {
+  docEmoji,
+  favoriteDocuments,
+  favoriteLinks,
+  resolveFavorites,
+  titleInitials,
+} from '../logic/favorites'
+import { fileBasename, isDownloadFile } from '../logic/fileType'
 import { mergedChecklist } from '../logic/tasks'
 import { activeTrivia } from '../logic/trivia'
-import { getHomeOrder, setHomeOrder } from '../state/appDb'
+import {
+  getDocFavorites,
+  getHomeOrder,
+  getLinkFavorites,
+  setHomeOrder,
+} from '../state/appDb'
 import { useAppState } from '../state/StateContext'
 import { S } from '../strings'
 
@@ -37,7 +50,7 @@ import { S } from '../strings'
 export function Dashboard() {
   const trip = useTrip()
   const now = useNow()
-  const { checklist, customTasks } = useAppState()
+  const { checklist, customTasks, customLinks } = useAppState()
 
   const [order, setOrder] = useState<readonly HomeSectionId[]>(
     DEFAULT_HOME_ORDER,
@@ -56,6 +69,33 @@ export function Dashboard() {
       cancelled = true
     }
   }, [])
+
+  // documents/links starred in their views (a device preference) show as
+  // icon-only quick links under the trivia box
+  const [favDocIds, setFavDocIds] = useState<readonly string[]>([])
+  const [favLinkKeys, setFavLinkKeys] = useState<readonly string[]>([])
+  useEffect(() => {
+    let cancelled = false
+    const load = (
+      get: () => Promise<unknown>,
+      set: (keys: string[]) => void,
+    ) =>
+      get()
+        .then((saved) => {
+          if (!cancelled) set(resolveFavorites(saved))
+        })
+        .catch((e: unknown) => {
+          // the quick links just stay hidden — not worth blocking home over
+          console.error('[home] could not read the saved favorites:', e)
+        })
+    void load(getDocFavorites, setFavDocIds)
+    void load(getLinkFavorites, setFavLinkKeys)
+    return () => {
+      cancelled = true
+    }
+  }, [])
+  const favDocs = favoriteDocuments(trip.documents, favDocIds)
+  const favLinks = favoriteLinks(trip.links, customLinks, favLinkKeys)
 
   const phase = tripPhase(trip, now)
   const day = currentDay(trip, now)
@@ -132,12 +172,91 @@ export function Dashboard() {
   )
 
   // the trivia "Did you know?" box rides directly under the hero as part of
-  // the same reorderable section, so it always sits under the heading
+  // the same reorderable section, so it always sits under the heading; the
+  // favorite doc/link quick links sit right under it (icon only — the
+  // title lives in the accessible name)
   const heroWithTrivia = (
     <>
       {hero}
       {trivia.facts.length > 0 && (
         <TriviaCard facts={trivia.facts} poolKey={trivia.key} />
+      )}
+      {(favDocs.length > 0 || favLinks.length > 0) && (
+        <nav
+          className="fav-docs"
+          aria-label={S.dashFavorites}
+          data-testid="fav-docs"
+        >
+          {favDocs.map((doc) => {
+            const initials = titleInitials(doc.title)
+            const face = (
+              <>
+                <span className="fav-doc-icon" aria-hidden="true">
+                  {docEmoji(doc)}
+                </span>
+                {initials && (
+                  <span className="fav-doc-hint" aria-hidden="true" dir="auto">
+                    {initials}
+                  </span>
+                )}
+              </>
+            )
+            const shared = {
+              className: doc.isTicket ? 'fav-doc ink' : 'fav-doc',
+              'aria-label': doc.title,
+              title: doc.title,
+              'data-testid': `fav-doc-${doc.id}`,
+            }
+            // a quick link is for opening the doc NOW: files the app can't
+            // render itself go straight to the phone's own viewer app,
+            // skipping the viewer page's download interstitial
+            if (!doc.isTicket && isDownloadFile(doc.file)) {
+              return (
+                <a
+                  key={doc.id}
+                  {...shared}
+                  href={`trip/${doc.file}`}
+                  download={fileBasename(doc.file)}
+                >
+                  {face}
+                </a>
+              )
+            }
+            return (
+              <Link
+                key={doc.id}
+                {...shared}
+                to={doc.isTicket ? `/ticket/${doc.id}` : `/documents/${doc.id}`}
+              >
+                {face}
+              </Link>
+            )
+          })}
+          {favLinks.map((link) => {
+            const initials = titleInitials(link.title)
+            return (
+              <a
+                key={link.key}
+                className="fav-doc"
+                href={link.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={link.title}
+                title={link.title}
+                data-testid="fav-link"
+              >
+                <span className="fav-doc-icon" aria-hidden="true">
+                  🔗
+                </span>
+                {initials && (
+                  <span className="fav-doc-hint" aria-hidden="true" dir="auto">
+                    {initials}
+                  </span>
+                )}
+              </a>
+            )
+          })}
+        </nav>
       )}
     </>
   )
@@ -227,8 +346,7 @@ export function Dashboard() {
             to={doc.isTicket ? `/ticket/${doc.id}` : `/documents/${doc.id}`}
             dir="auto"
           >
-            {doc.isTicket ? '🎫 ' : '📄 '}
-            {doc.title}
+            {docEmoji(doc)} {doc.title}
           </Link>
         </div>
       ))}

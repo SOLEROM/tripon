@@ -65,7 +65,7 @@ export default defineConfig({
         // precache the whole trip package (trip.json, documents, tickets,
         // maps, images) so the app works in airplane mode
         globPatterns: [
-          '**/*.{js,css,html,svg,png,jpg,jpeg,webp,gif,ico,json,pdf,webmanifest,txt,woff2,yaml}',
+          '**/*.{js,css,html,svg,png,jpg,jpeg,webp,gif,ico,json,pdf,doc,docx,xls,xlsx,ods,odt,rtf,csv,webmanifest,txt,woff2,yaml}',
         ],
         maximumFileSizeToCacheInBytes: 30 * 1024 * 1024,
         navigateFallback: 'index.html',

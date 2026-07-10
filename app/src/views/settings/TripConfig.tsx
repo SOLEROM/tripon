@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import {
   ConfigForm,
+  SECTIONS,
   type ConfigSection,
 } from '../../components/config/ConfigForm'
 import { DayEditor } from '../../components/config/DayEditor'
@@ -82,7 +83,18 @@ export function TripConfig() {
   const [editorKey, setEditorKey] = useState(0)
   const [formData, setFormData] = useState<unknown>(null)
   const [formKey, setFormKey] = useState(0)
-  const [formSection, setFormSection] = useState<ConfigSection>('trip')
+  // deep links can land on a specific section: /trip-config?section=hotels
+  const [formSection, setFormSection] = useState<ConfigSection>(() => {
+    const wanted = new URLSearchParams(search).get('section')
+    return wanted !== null && (SECTIONS as readonly string[]).includes(wanted)
+      ? (wanted as ConfigSection)
+      : 'trip'
+  })
+  // …and on a specific entry inside it: &item=<id> (a per-hotel ✏️).
+  // Captured once — it only decides which entry starts expanded.
+  const [focusItemId] = useState<string | undefined>(
+    () => new URLSearchParams(search).get('item') ?? undefined,
+  )
   // per-day editor: which day of the draft is open (-1 = not found) and
   // which tree node is selected — parent-owned so form remounts keep them
   const [dayIndex, setDayIndex] = useState<number | null>(null)
@@ -409,6 +421,7 @@ export function TripConfig() {
             section={formSection}
             onSectionChange={setFormSection}
             onOpenDay={openDay}
+            focusItemId={focusItemId}
             onEdit={onEdit}
             onListEdit={onListEdit}
             onAdd={onAdd}

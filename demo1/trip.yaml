@@ -387,6 +387,62 @@ documents:
       days: ["2026-08-05"]
       items: [flight-tlv-bkk, taxi-bkk-hotel]
 
+# Overnight stays (mock). checkIn night through the night before checkOut;
+# the night of Aug 4 is on the plane, so no hotel covers it. cancelBy = last
+# free-cancellation day — the app derives a checklist task from it.
+hotels:
+  - id: riva-surya
+    name: "Riva Surya Bangkok"
+    address: "23 Phra Arthit Road, Phra Nakhon, Bangkok 10200, Thailand"
+    url: "https://www.rivasuryabangkok.com"
+    checkIn: "2026-08-05"
+    checkOut: "2026-08-07"
+    price: "THB 12,400 (family suite, river view)"
+    cancelBy: "2026-07-29"
+    documentId: hotel-bkk-confirmation
+    confirmation: "BK-882401"
+    notes: "Breakfast included. Late checkout requested for the Chiang Mai flight day."
+  - id: rachamankha-guesthouse
+    name: "Baan Rachamankha Guesthouse"
+    address: "6 Rachamankha Soi 9, Phra Sing, Chiang Mai 50200, Thailand"
+    checkIn: "2026-08-07"
+    checkOut: "2026-08-10"
+    cancelBy: "2026-08-03"
+    notes: "Two connecting rooms. Price to be confirmed at check-in — fill in after booking settles."
+  - id: chaweng-resort
+    name: "Chaweng Beach Resort"
+    address: "17/4 Chaweng Beach Road, Bophut, Koh Samui 84320, Thailand"
+    checkIn: "2026-08-10"
+    checkOut: "2026-08-13"
+    price: "THB 21,000 (beachfront family bungalow)"
+    cancelBy: "2026-08-05"
+    notes: "Kids' pool + direct beach access."
+
+# Emergency pack (mock) — the 🆘 panel: dialable numbers, insurance, embassy
+# and medical notes, all offline. Tonight's hotel is derived from hotels:.
+emergency:
+  numbers:
+    - label: "Police"
+      phone: "191"
+    - label: "Ambulance / medical emergency"
+      phone: "1669"
+    - label: "Tourist police (English)"
+      phone: "1155"
+  insurance:
+    provider: "Harel Travel Insurance"
+    policyNumber: "TH-2026-449182"
+    phone: "+972-3-754-7777"
+    documentId: hotel-bkk-confirmation # mock — point at the real policy PDF
+    notes: "Covers the whole family incl. scooter rides. Call before any hospital admission."
+  embassy:
+    name: "Embassy of Israel in Bangkok"
+    address: "Ocean Tower 2, 25th floor, 75 Sukhumvit Soi 19, Bangkok 10110"
+    phone: "+66 2 204 9200"
+    url: "https://embassies.gov.il/bangkok"
+  medicalNotes: |
+    Noa — allergic to penicillin.
+    Itai — inhaler in the blue daypack side pocket.
+
 links:
   - title: "Israeli embassy in Bangkok"
     url: "https://embassies.gov.il/bangkok"

@@ -15,8 +15,9 @@ Not just “flight at 10:00,” but:
 wake up at 06:30 → leave hotel at 07:15 → arrive terminal at 08:00 → gate closes at 09:30.
 
 
-Emergency Pack / Panic Button
-Offline screen with hotel address, family contacts, emergency numbers, insurance info, embassy/consulate, allergies/medical notes, passport copies if you later encrypt them.
+DONE — Emergency Pack / Panic Button (🆘 side-menu panel: emergency numbers,
+tonight's hotel from hotels:, insurance, embassy, medical notes; all editable
+in-app). Still open: passport copies once document encryption exists.
 
 
 

@@ -5,6 +5,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
+import { withHotelCancelTasks } from '../logic/hotels'
 import { parseTripYaml } from '../logic/tripSource'
 import type { Trip } from '../schema/trip'
 import { tripSchema } from '../schema/trip'
@@ -109,7 +110,12 @@ export function TripProvider({ children }: { children: ReactNode }) {
     loadActiveTrip()
       .then((result) => {
         if (!cancelled) {
-          setLoaded(result)
+          // derived, never stored: each hotel's cancellation deadline joins
+          // the checklist here, so it tracks on-device hotel edits too
+          setLoaded({
+            ...result,
+            trip: withHotelCancelTasks(result.trip, S.hotelCancelTaskTitle),
+          })
           document.title = result.trip.trip.name
         }
       })

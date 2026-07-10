@@ -1,4 +1,5 @@
-import { Link } from 'react-router-dom'
+import { useEffect } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 import { CheckRow } from '../components/TaskSection'
 import { useTrip } from '../lib/TripContext'
 import {
@@ -17,6 +18,7 @@ function PhaseSection({
   custom,
   titles,
   collapsible = false,
+  forceOpen = false,
 }: {
   title: string
   phase: ChecklistPhase
@@ -25,6 +27,8 @@ function PhaseSection({
   titles: ReadonlyMap<string, string>
   /** render as click-to-expand, collapsed by default */
   collapsible?: boolean
+  /** open a collapsible section anyway (a ?focus= task lives inside it) */
+  forceOpen?: boolean
 }) {
   const { removeTask, canEditArea } = useAppState()
   const canEditTasks = canEditArea('checklist')
@@ -49,7 +53,11 @@ function PhaseSection({
 
   if (collapsible) {
     return (
-      <details className="phase-collapse" data-testid={`phase-${phase}`}>
+      <details
+        className="phase-collapse"
+        data-testid={`phase-${phase}`}
+        open={forceOpen || undefined}
+      >
         <summary>
           <h2>{title}</h2>
         </summary>
@@ -74,10 +82,24 @@ function PhaseSection({
 export function Checklist() {
   const trip = useTrip()
   const { customTasks, canEditArea } = useAppState()
+  const { search } = useLocation()
   const canEditTasks = canEditArea('checklist')
+  // ?focus=<taskId> (e.g. from a hotel's cancellation deadline): scroll to
+  // that task and flash it, opening its collapsed section if needed
+  const focus = new URLSearchParams(search).get('focus')
 
   const all = mergedChecklist(trip.checklist, customTasks)
   const titles = itemTitles(trip.days)
+
+  useEffect(() => {
+    if (!focus) return
+    const el = document.querySelector(`[data-testid="check-${focus}"]`)
+    if (!(el instanceof HTMLElement)) return
+    el.scrollIntoView({ block: 'center' })
+    el.classList.add('focus-flash')
+    const timer = setTimeout(() => el.classList.remove('focus-flash'), 2500)
+    return () => clearTimeout(timer)
+  }, [focus])
   // custom tasks not shadowed by a compiled id — these get remove buttons
   const bakedIds = new Set(trip.checklist.map((c) => c.id))
   const custom = new Map(
@@ -111,6 +133,10 @@ export function Checklist() {
         custom={custom}
         titles={titles}
         collapsible
+        forceOpen={
+          focus !== null &&
+          all.some((c) => c.id === focus && c.phase === 'before')
+        }
       />
       <PhaseSection
         title={S.checklistDuring}

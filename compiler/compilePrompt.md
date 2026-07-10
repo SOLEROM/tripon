@@ -60,14 +60,17 @@ Walk the entire raw folder. For every file, determine what it is and pull the fa
 - **Planning documents** (often one master PDF/doc, frequently in Hebrew): the day-by-day
   intent — dates, cities, hotels per stay, candidate activities, timing notes, app
   recommendations, external links, per-city tips in prose. This is the skeleton of the itinerary.
+  Also ship the original itself as a `general` document (e.g. `documents/trip-master-plan.docx`)
+  so the family can consult the full plan on-trip — `.docx` is fine, see §3.
 - **Booking confirmations** (flight reservations, hotel confirmations, tours, ferries,
   car rental): the hard facts — exact dates and wall-clock times, flight numbers, confirmation /
   PNR codes, traveler names, addresses, cancellation terms. Read each one; per-traveler copies of
   the same flight usually share one PNR.
 - **Tickets / QR codes** (boarding passes, entry QRs — usually images or single-purpose PDFs).
 - **Spreadsheets** (budgets, packing lists): extract what maps to schema fields (`cost`,
-  checklist items). The app cannot display `.xlsx` — the data goes into the YAML; the original
-  stays as source material.
+  checklist items) — the data must live in the YAML either way. Additionally ship the
+  spreadsheet itself as a `general` document (e.g. `documents/budget-plan.xlsx`) so the family
+  keeps the original at hand on-trip.
 - **Policies, insurance, visas, medical docs** — become documents in the package, often with a
   matching `before`-phase checklist item.
 - **Links** found inside documents (Google Sheets, Google My Maps, official sites, timetables) —
@@ -148,6 +151,37 @@ Translate the extracted facts into the schema's shapes. The key mappings:
     combined file and every per-person file to the **same** `days`/`items` as the flight legs.
   - For non-ticket per-traveler paperwork (identical reservation copies, insurance), one entry
     named by traveler is enough, or the single whole-party document if the booking is combined.
+- **Hotels** (`hotels:` in trip.yaml): one entry per booked overnight stay, from the hotel
+  confirmation PDFs — `name`, `address` (as printed), `checkIn`/`checkOut` (ISO dates; a stay
+  covers the nights from checkIn inclusive to checkOut exclusive), `price` (free text, keep the
+  currency exactly as printed), `confirmation` (booking number + PIN), `notes` (room type,
+  board, fee-after-deadline), and `documentId` pointing at that booking's entry in `documents:`.
+  **`cancelBy` matters most**: the last day cancellation is free, as printed in the policy
+  ("free cancellation until …" or derived from "until N days before arrival") — the app turns
+  it into a checklist deadline task automatically, so never also hand-author one. `url` is the
+  hotel's own website only if you can verify it (never a booking-portal search page); omit it
+  otherwise. Every night of the trip should be covered by a stay or be explainable (night
+  flight, overnight train) — flag uncovered nights in the report.
+- **Emergency pack** (`emergency:` in trip.yaml): the app's one-tap 🆘 screen — emergency
+  numbers, travel insurance, embassy, medical notes (tonight's hotel address is derived from
+  `hotels:` automatically). **This section has a stricter sourcing bar than everything else:
+  in an emergency a wrong number is worse than a missing one, so fill in ONLY facts you are
+  100% sure of.** Concretely:
+  - `insurance:` only from an actual policy document in the sources: `provider`,
+    `policyNumber`, the insurer's 24h assistance `phone` exactly as printed, `documentId`
+    pointing at the policy's entry in `documents:`. No policy document → leave the whole
+    subsection out.
+  - `numbers:` only nationwide emergency numbers you are certain apply to the destination
+    country (e.g. 112 in the EU, 911 in the US, 191/1669/1155 in Thailand) or numbers printed
+    in the sources (tour operator hotline, travel agent). Never guess a local number; when
+    unsure, omit it.
+  - `embassy:` (the travelers' own country's embassy at the destination) only from the sources
+    or, with network access, verified on the government's official site — cite the URL in a
+    `# source:` comment. Otherwise omit.
+  - `medicalNotes:` only from the admin's own material (allergies, medication noted in the
+    plan). Never infer medical facts.
+  Everything you leave out stays editable in-app (the family fills it under Trip config →
+  Emergency) — list the gaps in your report as open questions instead of guessing.
 - **Checklist** (`checklist.yaml`, top-level `checklist:` section only — never also in
   trip.yaml): seed it from the materials — online check-in per flight (opens 24 h before, `due`
   the day before), reconfirm tour pickups, visa/insurance validity, passports, install-the-app,
@@ -188,8 +222,12 @@ data/<trip-name>/
   `maps/` with clean, kebab-case ASCII names (`hotel-panviman-confirmation.pdf`,
   `flight-tlv-bkk-vlad.pdf`). Referenced paths must sit under `documents/`, `images/`, `maps/`
   or `tickets/` — the schema rejects anything else.
-- Only ship displayable formats: PDF and images. Spreadsheets stay in `sources/`; their content
-  lives on in the YAML (or export to PDF if the family truly needs the document itself).
+- Shippable formats: PDF and images render in-app; office files (`.docx`/`.xlsx`, also
+  `doc/xls/odt/ods/rtf/csv`) are listed with a type badge and open via a download button in the
+  phone's own viewer app — everything precaches, so all of it works offline. Use `general` as
+  the category for the master plan / budget originals. Data the app itself needs (costs,
+  checklist items) must still be extracted into the YAML — shipping the spreadsheet does not
+  replace that.
 - If the package was seeded by copying `demo1/`, delete the inherited `maps/basemap/`,
   `maps/geocache.json` and `images/hero.*` — they belong to the old destination and will be
   regenerated. Never carry demo content (names, notes, documents) into a real trip.
@@ -290,6 +328,8 @@ Finish by writing `data/<trip-name>/REPORT.md`:
 - [ ] Every Google Maps / My Maps link found in the sources was mined for placemark coords
       (or logged in the report as unmined — no network / not accessible).
 - [ ] Checklist seeded with dated before/during tasks (check-ins, reconfirmations, packing).
+- [ ] Emergency pack holds only 100%-certain facts (sourced or authoritative); every omitted
+      field is listed in the report for the family to fill in-app.
 - [ ] Originals copied into `sources/` **and** the raw drop-zone (trip-folder root files or the
       separate ref folder) is byte-identical to how you found it; nothing outside
       `data/<trip-name>/` was modified or created.

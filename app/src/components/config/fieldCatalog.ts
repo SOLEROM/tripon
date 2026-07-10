@@ -89,6 +89,44 @@ export const DOCUMENT_FIELDS: FieldSpec[] = [
   tags('links.items'),
 ]
 
+export const HOTEL_FIELDS: FieldSpec[] = [
+  text('id'),
+  text('name'),
+  text('address'),
+  text('url'),
+  date('checkIn'),
+  date('checkOut'),
+  text('price'),
+  date('cancelBy'),
+  text('documentId'),
+  text('confirmation'),
+  textarea('notes'),
+]
+
+export const EMERGENCY_NUMBER_FIELDS: FieldSpec[] = [
+  text('label'),
+  text('phone'),
+  textarea('notes'),
+]
+
+export const EMERGENCY_INSURANCE_FIELDS: FieldSpec[] = [
+  text('provider'),
+  text('policyNumber'),
+  text('phone'),
+  text('documentId'),
+  textarea('notes'),
+]
+
+export const EMERGENCY_EMBASSY_FIELDS: FieldSpec[] = [
+  text('name'),
+  text('address'),
+  text('phone'),
+  text('url'),
+  textarea('notes'),
+]
+
+export const EMERGENCY_FIELDS: FieldSpec[] = [textarea('medicalNotes')]
+
 export const CHECKLIST_FIELDS: FieldSpec[] = [
   text('id'),
   text('title'),
@@ -121,6 +159,8 @@ export const TEMPLATES = {
   },
   milestone: { label: '', time: '' },
   document: { id: '', title: '', category: 'general', file: '' },
+  hotel: { id: '', name: '', checkIn: '', checkOut: '' },
+  number: { label: '', phone: '' },
   task: { id: '', title: '', phase: 'before' },
   link: { title: '', url: '' },
 } as const

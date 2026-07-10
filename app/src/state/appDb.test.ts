@@ -107,4 +107,26 @@ describe('appDb', () => {
     await setHomeOrder(['map', 'hero'])
     expect(await getHomeOrder()).toEqual(['map', 'hero'])
   })
+
+  it('round-trips favorite documents as an opaque value', async () => {
+    // validation lives in logic/favorites — the store just persists it
+    const db = fakeDb()
+    openDB.mockResolvedValue(db)
+    const { getDocFavorites, setDocFavorites } = await import('./appDb')
+
+    expect(await getDocFavorites()).toBeUndefined()
+    await setDocFavorites(['passport', 'flight'])
+    expect(await getDocFavorites()).toEqual(['passport', 'flight'])
+  })
+
+  it('round-trips favorite links as an opaque value', async () => {
+    // validation lives in logic/favorites — the store just persists it
+    const db = fakeDb()
+    openDB.mockResolvedValue(db)
+    const { getLinkFavorites, setLinkFavorites } = await import('./appDb')
+
+    expect(await getLinkFavorites()).toBeUndefined()
+    await setLinkFavorites(['link-1', 'https://embassy.example'])
+    expect(await getLinkFavorites()).toEqual(['link-1', 'https://embassy.example'])
+  })
 })

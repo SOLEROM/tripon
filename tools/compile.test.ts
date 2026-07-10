@@ -45,6 +45,18 @@ describe('compile: fixture round-trip', () => {
     expect(trip.checklist.some((c) => c.phase === 'before')).toBe(true)
     expect(trip.checklist.some((c) => c.phase === 'during')).toBe(true)
     expect(trip.links.length).toBeGreaterThan(0)
+    // hotels: at least one stay with a cancellation deadline and a document link
+    expect(trip.hotels.length).toBeGreaterThanOrEqual(3)
+    expect(trip.hotels.some((h) => h.cancelBy !== undefined)).toBe(true)
+    const docIds = new Set(trip.documents.map((d) => d.id))
+    for (const h of trip.hotels) {
+      if (h.documentId) expect(docIds.has(h.documentId)).toBe(true)
+    }
+    // emergency pack: numbers to dial, insurance pointing at a bundled document
+    expect(trip.emergency?.numbers.length).toBeGreaterThan(0)
+    expect(trip.emergency?.medicalNotes).toBeTruthy()
+    const insuranceDoc = trip.emergency?.insurance?.documentId
+    if (insuranceDoc) expect(docIds.has(insuranceDoc)).toBe(true)
   })
 
   it('bakes the trivia/ folder into trip.trivia (a pool per day + debug)', () => {
@@ -129,6 +141,43 @@ ${minimalDay}${extra}`
       `parentalLock:\n  pattern: "${hash}"\n  allow:\n    links: sometimes\n`,
     )
     expect(() => compileTripDir(makePackage(yaml))).toThrow()
+  })
+
+  it('round-trips a hotels section', () => {
+    const yaml = minimalTrip(
+      `hotels:\n  - id: inn\n    name: Test Inn\n    checkIn: "2026-01-01"\n    checkOut: "2026-01-03"\n    cancelBy: "2025-12-28"\n`,
+    )
+    const { trip } = compileTripDir(makePackage(yaml))
+    expect(trip.hotels).toHaveLength(1)
+    expect(trip.hotels[0].cancelBy).toBe('2025-12-28')
+    const roundTripped = tripSchema.safeParse(JSON.parse(JSON.stringify(trip)))
+    expect(roundTripped.success).toBe(true)
+  })
+
+  it('rejects a hotel pointing at an unknown document', () => {
+    const yaml = minimalTrip(
+      `hotels:\n  - id: inn\n    name: Test Inn\n    checkIn: "2026-01-01"\n    checkOut: "2026-01-03"\n    documentId: no-such-doc\n`,
+    )
+    expect(() => compileTripDir(makePackage(yaml))).toThrow(/unknown document/)
+  })
+
+  it('round-trips an emergency section', () => {
+    const yaml = minimalTrip(
+      `emergency:\n  numbers:\n    - label: Police\n      phone: "191"\n  embassy:\n    name: Embassy of Testland\n  medicalNotes: "Noa — allergic to penicillin."\n`,
+    )
+    const { trip } = compileTripDir(makePackage(yaml))
+    expect(trip.emergency?.numbers).toEqual([{ label: 'Police', phone: '191' }])
+    expect(trip.emergency?.embassy?.name).toBe('Embassy of Testland')
+    expect(trip.emergency?.medicalNotes).toBe('Noa — allergic to penicillin.')
+    const roundTripped = tripSchema.safeParse(JSON.parse(JSON.stringify(trip)))
+    expect(roundTripped.success).toBe(true)
+  })
+
+  it('rejects emergency insurance pointing at an unknown document', () => {
+    const yaml = minimalTrip(
+      `emergency:\n  insurance:\n    provider: Test Insure\n    documentId: no-such-doc\n`,
+    )
+    expect(() => compileTripDir(makePackage(yaml))).toThrow(/unknown document/)
   })
 
   it('rejects unknown schemaVersion', () => {
