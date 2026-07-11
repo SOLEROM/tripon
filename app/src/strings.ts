@@ -19,6 +19,7 @@ export const S = {
     documents: 'Docs',
     checklist: 'Tasks',
     links: 'Links',
+    diary: 'Diary',
     hotels: 'Hotels',
     emergency: 'SOS',
     settings: 'Settings',
@@ -250,6 +251,72 @@ export const S = {
   emergencyWebsite: 'Website',
   emergencyMedicalTitle: 'Medical notes',
 
+  // personal diary (per-day scrapbook canvas)
+  diaryTitle: 'Trip diary',
+  diaryPrivateHint:
+    'Your personal scrapbook — one page per trip day. It lives only on this device and never syncs to the family.',
+  diaryPageOpenLabel: (title: string) => `Open diary page: ${title}`,
+  diaryPageEmptyHint: 'Empty page',
+  diaryDayLabel: (n: number, date: string) => `Day ${n} · ${date}`,
+  diaryBack: 'Diary',
+  diaryNoSuchDay: 'No such day in this trip.',
+  diaryPrevDay: 'Previous day',
+  diaryNextDay: 'Next day',
+  // editor tools
+  diaryToolSelect: 'Move & arrange',
+  diaryToolPen: 'Draw',
+  diaryToolErase: 'Erase strokes',
+  diaryToolText: 'Add text',
+  diaryInsertSummary: 'Insert day summary',
+  diaryAddPhotos: 'Add photos',
+  diarySaveError:
+    'Could not save the page on this device — the latest change may be lost. Check free storage space.',
+  diaryUndo: 'Undo',
+  diaryRedo: 'Redo',
+  diaryDeleteElement: 'Remove',
+  diaryLayerUp: 'Bring forward',
+  diaryLayerDown: 'Send backward',
+  diaryEditText: 'Edit text',
+  diaryPenColor: (color: string) => `Ink ${color}`,
+  diaryPenSize: (size: number) => `Pen size ${size}`,
+  diaryTextSize: (size: string) => `Text size ${size}`,
+  diaryTextPlaceholder: 'Write a memory…',
+  diaryTextDone: 'Done',
+  diaryTextHint: 'Tap the page where the text should go.',
+  diaryPhotoError: (name: string) => `Could not add “${name}”.`,
+  diaryBackground: 'Page background',
+  diaryBgChoose: 'Photo…',
+  diaryBgReplace: 'Replace photo',
+  diaryBgGrayscale: 'Grayscale',
+  diaryBgRemove: 'Remove',
+  diaryZoomIn: 'Zoom in',
+  diaryZoomOut: 'Zoom out',
+  diaryZoomFit: 'Show whole page',
+  diaryGridToggle: 'Alignment grid',
+  diarySharePage: 'Share this page as a photo',
+  diaryShareError: 'Could not build the page photo on this device.',
+  // PDF export
+  diaryExportPdf: 'Export PDF',
+  diaryExporting: (done: number, total: number) =>
+    `Rendering page ${done} of ${total}…`,
+  diaryExportEmpty:
+    'The diary is still empty — draw or add a photo on any day first.',
+  diaryExportError: 'Could not build the PDF on this device.',
+  diaryPdfTitle: (tripName: string) => `${tripName} — Trip diary`,
+  diaryPdfKicker: 'Trip diary',
+  diaryPdfFooter: 'Made with TripOn',
+  // backup file (insurance against browser-storage eviction, device moves)
+  diaryBackupTitle: 'Backup',
+  diaryBackupExplain:
+    'The diary is stored by the browser on this phone. Export a backup file once in a while (or before switching phones) — importing it merges pages back, newest wins.',
+  diaryBackupExport: 'Backup file',
+  diaryBackupImport: 'Restore backup',
+  diaryBackupDone: (pages: number, images: number) =>
+    `Merged ${pages} ${pages === 1 ? 'page' : 'pages'} and ${images} ${images === 1 ? 'photo' : 'photos'} ✓`,
+  diaryBackupNothing: 'Nothing new — this diary already has everything from that file.',
+  diaryBackupFailed: (reason: string) => `Restore failed: ${reason}`,
+  diaryBackupWrongTrip: 'that file belongs to a different trip',
+
   // notes
   notesTitle: 'Notes',
   notesPlaceholder: 'Write a note…',
@@ -290,6 +357,34 @@ export const S = {
   settingsAboutSource: 'Active config',
   settingsSourceBundled: 'Bundled with this build',
   settingsSourceOverride: (when: string) => `Edited on this device (${when})`,
+
+  // install-on-this-phone panel
+  settingsInstallSection: 'Install on this phone',
+  installExplain:
+    'Installed, the trip opens full-screen from its own icon and works with no internet. If your icon only opens a browser tab, one of the checks below is red.',
+  installCheckSecure: 'Secure connection (HTTPS)',
+  installCheckCert: 'Family certificate trusted',
+  installCheckPrompt: 'Browser offers the install',
+  installButton: 'Install the app',
+  installStateInstalled:
+    'You are using the installed app — nothing to do here.',
+  installStateInstalledNow:
+    'Installed! Open the new icon on your home screen.',
+  installStateReady:
+    'This phone is ready. Tap the button and confirm — the icon lands on your home screen and opens full-screen.',
+  installStateInsecure:
+    'This page was opened over plain HTTP, so the browser can only make a shortcut. Open the https:// app address instead (the server prints it on start).',
+  installStateCertUntrusted:
+    'This phone does not trust the family server certificate yet, so the browser downgrades the install to a plain shortcut. Do step 1 on the setup page below, then come back here.',
+  installStateManual:
+    'The browser did not offer an install prompt here. In Chrome open the ⋮ menu → “Add to Home screen” → choose Install — not “Create shortcut”. On iPhone: Share → “Add to Home Screen”.',
+  installStateChecking: 'Checking this phone…',
+  installOnboardingPage: 'Open the setup page',
+  installDevNote:
+    'Dev server — installing only works from the built app (./run.sh).',
+  installBanner: 'Get the real app on this phone',
+  installBannerHint: 'Full-screen, works in airplane mode — tap to set up',
+  installBannerDismiss: 'Dismiss install hint',
 
   // trip config editor
   configTitle: 'Trip config',
@@ -488,47 +583,61 @@ export const S = {
 
   // hotel-mode sync (device-to-device, no relay)
   settingsHotelSection: 'Hotel sync',
+  hotelFileTitle: 'Easy sync — no camera, no typing',
+  hotelFileExplain:
+    'Send your updates as a small file over anything on the share screen — WhatsApp, AirDrop, Quick Share or a file app. The other phone receives it and sends its own file back. Two sends and both phones match.',
+  hotelExport: 'Send my updates',
+  hotelImport: 'Receive updates',
+  hotelImported: (n: number) =>
+    n === 1 ? 'Merged 1 change ✓' : `Merged ${n} changes ✓`,
+  hotelImportNothing: 'Nothing new — already up to date ✓',
+  hotelImportFailed: (reason: string) => `Import failed: ${reason}`,
+  hotelImportWrongTrip: 'that file belongs to a different trip',
+  hotelStorageFailed: 'could not save the changes on this phone — try again',
+  hotelExportFailed: 'Could not prepare the file — try again.',
+  hotelSendBackHint:
+    'Now tap “Send my updates” and pass the file back, so the other phone gets your changes too.',
+  hotelLiveTitle: 'Advanced: live sync session',
   hotelExplain:
-    'No home server around? Sync phone-to-phone: one device becomes the sync hub, the others join it by scanning codes. Changes still reach the home relay from every phone later.',
+    'For a longer evening: one phone becomes the sync hub and the others join it once — after that, every change flows between them instantly. Pairing codes travel by QR scan, by shared file, or by paste. Changes still reach the home relay from every phone later.',
   hotelHotspotTip:
     'Hotel Wi-Fi often blocks phone-to-phone traffic. If joining fails, turn on the hub phone’s personal hotspot and connect the other phones to it.',
   hotelBecomeHub: 'Become sync hub',
   hotelStopHub: 'Stop hub',
   hotelJoinHub: 'Join a hub',
   hotelLeave: 'Leave',
-  hotelHubShowQr: 'Next device: open Hotel sync → Join a hub, and scan this code.',
-  hotelHubScanAnswer: 'Scan their reply code',
+  hotelHubShowQr:
+    'Next device: open Hotel sync → Advanced → Join a hub. Tap “Share code as file” here and load it there — or scan this code.',
+  hotelHubScanAnswer: 'Enter their reply code',
   hotelHubPreparing: 'Preparing pairing code…',
+  hotelShareCode: 'Share code as file',
+  hotelShareReply: 'Share reply as file',
   hotelPeers: 'Connected devices',
   hotelPeerConnecting: 'connecting…',
   hotelNoPeersYet: 'No devices connected yet.',
-  hotelJoinScanOffer: 'Scan the code shown on the hub phone.',
-  hotelJoinShowAnswer: 'Almost there — let the hub phone scan this reply code.',
+  hotelJoinScanOffer: 'Scan the code shown on the hub phone — or load / paste it below.',
+  hotelJoinShowAnswer:
+    'Almost there — hand this reply code back to the hub phone (scan, file or paste).',
   hotelConnected: 'Connected to the hub — changes now flow both ways.',
+  hotelSas: (code: string) => `Family check code: ${code}`,
+  hotelSasExplain: 'Both phones should show the same 4 digits.',
   hotelLost: 'Connection lost. Leave and re-join with a fresh code.',
   hotelReceived: (n: number) =>
     n === 1 ? '1 change received' : `${n} changes received`,
   hotelErrorBadCode: 'That code didn’t work — make sure it’s a fresh TripOn pairing code.',
   hotelErrorWrongTrip: 'That code belongs to a different trip.',
+  hotelErrorNotFamily:
+    'That code didn’t come from this family’s app — the other phone needs this trip installed from your home server.',
   hotelErrorConnection:
-    'Could not connect. Try again — or use the hub phone’s hotspot, or the file transfer below.',
-  hotelFileTitle: 'Or pass changes as a file',
-  hotelFileExplain:
-    'Works with zero network: export a file, send it over AirDrop / Quick Share / any file app, and import it on the other phone. Pass one back to finish in both directions.',
-  hotelExport: 'Export changes',
-  hotelImport: 'Import changes',
-  hotelImported: (n: number) =>
-    n === 1 ? 'Merged 1 change ✓' : `Merged ${n} changes ✓`,
-  hotelImportNothing: 'Nothing new — already up to date ✓',
-  hotelImportFailed: (reason: string) => `Import failed: ${reason}`,
-  hotelImportWrongTrip: 'that file belongs to a different trip',
+    'Could not connect. Try again — or use the hub phone’s hotspot, or the file transfer above.',
   hotelChipHub: (n: number) => `Hub · ${n}`,
   hotelChipJoined: 'Hub sync',
 
   // QR pairing widgets
   qrScanHint: 'Point the camera at the code',
-  qrCameraUnavailable: 'Camera unavailable — paste the code instead.',
-  qrPasteLabel: 'No camera? Paste the code:',
+  qrCameraUnavailable: 'No camera here — load the code file or paste the code instead.',
+  qrLoadFile: 'Load code file',
+  qrPasteLabel: 'No camera? Load the code file, or paste the code:',
   qrPastePlaceholder: 'TRIPON1:…',
   qrPasteSubmit: 'Use code',
   qrShowText: 'Show as text (to copy)',

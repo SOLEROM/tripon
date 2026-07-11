@@ -53,4 +53,17 @@ describe('signal codec', () => {
     const bogus = await encodeSignal({ v: 1, tripId: 't', kind: 'offer', sdp: '' })
     await expect(decodeSignal(bogus)).resolves.toBeNull()
   })
+
+  it('round-trips the family-auth fields (keyId + mac)', async () => {
+    const signed: SignalPayload = {
+      ...offer,
+      keyId: 'a1b2c3d4',
+      mac: 'f'.repeat(64),
+    }
+    const back = await decodeSignal(await encodeSignal(signed))
+    expect(back).toEqual(signed)
+    // oversized auth fields are rejected as not-a-pairing-code
+    const bloated = await encodeSignal({ ...offer, mac: 'f'.repeat(101) })
+    await expect(decodeSignal(bloated)).resolves.toBeNull()
+  })
 })

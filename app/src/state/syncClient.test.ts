@@ -25,6 +25,12 @@ describe('relayUrlFor', () => {
       'http://localhost:8787',
     )
   })
+
+  it('honours a non-default relay port (SYNC_PORT baked as VITE_SYNC_PORT)', () => {
+    expect(relayUrlFor('https:', '192.168.1.20', null, 8788)).toBe(
+      'https://192.168.1.20:8788',
+    )
+  })
 })
 
 function jsonResponse(body: unknown, status = 200): Response {

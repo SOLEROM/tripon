@@ -6,9 +6,12 @@ const SCAN_INTERVAL_MS = 250
 
 /**
  * Camera QR scanner (rear camera + bundled jsQR decoder — fully offline)
- * with a paste-the-code fallback for broken/denied cameras; the fallback is
- * also the deterministic path the e2e tests drive. `onCode` returning false
- * keeps the scanner open (wrong/foreign code), true closes it.
+ * with two camera-free fallbacks for phones that can't (or won't) scan:
+ * load the code from a shared file (the "Share code as file" counterpart —
+ * AirDrop / Quick Share carries it between phones) or paste it as text.
+ * The paste path is also the deterministic path the e2e tests drive.
+ * `onCode` returning false keeps the scanner open (wrong/foreign code),
+ * true closes it.
  */
 export function QrScanner({
   onCode,
@@ -20,6 +23,7 @@ export function QrScanner({
   testId: string
 }) {
   const videoRef = useRef<HTMLVideoElement | null>(null)
+  const fileRef = useRef<HTMLInputElement | null>(null)
   const [cameraFailed, setCameraFailed] = useState(false)
   const [pasteDraft, setPasteDraft] = useState('')
   const [pasteBusy, setPasteBusy] = useState(false)
@@ -83,6 +87,33 @@ export function QrScanner({
       ) : (
         <p className="muted">{S.qrCameraUnavailable}</p>
       )}
+      <div className="btn-row">
+        <button
+          className="btn"
+          data-testid={`${testId}-file-open`}
+          disabled={pasteBusy}
+          onClick={() => fileRef.current?.click()}
+        >
+          {S.qrLoadFile}
+        </button>
+        <input
+          ref={fileRef}
+          type="file"
+          accept="text/plain,.txt"
+          hidden
+          data-testid={`${testId}-file`}
+          onChange={(e) => {
+            const file = e.target.files?.[0]
+            e.target.value = ''
+            if (!file) return
+            setPasteBusy(true)
+            void file
+              .text()
+              .then((text) => onCode(text.trim()))
+              .finally(() => setPasteBusy(false))
+          }}
+        />
+      </div>
       <div className="field">
         <label htmlFor={`${testId}-paste`}>{S.qrPasteLabel}</label>
         <textarea

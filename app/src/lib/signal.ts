@@ -10,6 +10,10 @@ export interface SignalPayload {
   tripId: string
   kind: 'offer' | 'answer'
   sdp: string
+  /** family-key fingerprint + HMAC tag (logic/pairing.ts) — present when the
+   *  trip carries a pairing secret, so only family devices complete pairing */
+  keyId?: string
+  mac?: string
 }
 
 const PREFIX = 'TRIPON1:'
@@ -50,6 +54,10 @@ export async function encodeSignal(payload: SignalPayload): Promise<string> {
   return PREFIX + toBase64Url(deflated)
 }
 
+function optionalShortString(v: unknown): boolean {
+  return v === undefined || (typeof v === 'string' && v.length <= 100)
+}
+
 function isSignalPayload(v: unknown): v is SignalPayload {
   if (typeof v !== 'object' || v === null) return false
   const p = v as Record<string, unknown>
@@ -60,7 +68,9 @@ function isSignalPayload(v: unknown): v is SignalPayload {
     (p.kind === 'offer' || p.kind === 'answer') &&
     typeof p.sdp === 'string' &&
     p.sdp.length > 0 &&
-    p.sdp.length <= MAX_SDP_CHARS
+    p.sdp.length <= MAX_SDP_CHARS &&
+    optionalShortString(p.keyId) &&
+    optionalShortString(p.mac)
   )
 }
 

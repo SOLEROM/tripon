@@ -1,5 +1,6 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { InstallBanner } from '../components/InstallBanner'
 import { ReorderStack } from '../components/ReorderStack'
 import { TriviaCard } from '../components/TriviaCard'
 import { TripMap } from '../components/TripMap'
@@ -403,6 +404,9 @@ export function Dashboard() {
 
   return (
     <div data-testid="dashboard">
+      {/* not part of the reorderable sections: an onboarding nudge that only
+          renders while a real install is missing but achievable */}
+      <InstallBanner />
       <ReorderStack items={items} onMove={moveSection} />
       <div className="offline-strip" data-testid="offline-strip">
         <span aria-hidden="true">📶</span>

@@ -20,6 +20,11 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
+# Optional config (.env ← .env.example): export everything it sets so the
+# relay, the vite build (which bakes SYNC_PORT into the app) and this script
+# all see the same values.
+if [[ -f .env ]]; then set -a; source .env; set +a; fi
+
 # --trip <name> may appear anywhere; strip it out, keep the mode flag in $@.
 TRIP="${TRIP:-demo1}"
 ARGS=()
@@ -60,6 +65,23 @@ lan_ip() {
     || hostname -I 2>/dev/null | awk '{print $1}'
 }
 
+# The relay port must be free before we spend minutes building an app that
+# has that port baked in (syncClient's RELAY_PORT). Fail fast with the fix.
+require_free_sync_port() {
+  local port="${SYNC_PORT:-8787}"
+  if (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null; then
+    exec 3>&- || true
+    echo
+    echo "[run.sh] port $port is already in use — the sync relay cannot start."
+    echo "[run.sh] A previous run.sh still running? Stop it and rerun. Another"
+    echo "[run.sh] program owning the port? Set SYNC_PORT=<free port> in .env"
+    echo "[run.sh] (see .env.example) and rerun: the build bakes the port into"
+    echo "[run.sh] the app, so phones pick it up on their next auto-update."
+    echo
+    exit 1
+  fi
+}
+
 # --dev / --build-only / the default build all need a compiled trip.yaml.
 # A trip dir with raw material dropped in (booking PDFs, planning docs, …)
 # but no trip.yaml yet hasn't been through the authoring step — fail fast
@@ -92,6 +114,7 @@ case "${1:-}" in
     exec npm run build-trip -- --trip="$TRIP"
     ;;
   --sync-only)
+    require_free_sync_port
     enable_https_env
     exec node sync-server/server.mjs
     ;;
@@ -101,6 +124,7 @@ case "${1:-}" in
     ;;
   "")
     require_trip_yaml
+    require_free_sync_port
     npm run build-trip -- --trip="$TRIP"
     enable_https_env
 
@@ -113,15 +137,27 @@ case "${1:-}" in
 
     if have_certs; then
       APP_URL="https://$(lan_ip):${PORT:-4173}"
-      ONBOARD_URL="http://$(lan_ip):${ONBOARD_PORT:-8080}"
-      node tools/onboard-server.mjs --ca=certs/rootCA.pem \
-        --app-url="$APP_URL" --port="${ONBOARD_PORT:-8080}" &
-      PIDS+=($!)
-      echo
-      echo "[run.sh] new phone? scan / open:  $ONBOARD_URL"
-      npx --no-install qrcode "$ONBOARD_URL" 2>/dev/null || true
-      echo "[run.sh] already set up? app at:  $APP_URL"
-      echo
+      onboard_port="${ONBOARD_PORT:-8080}"
+      if (exec 3<>"/dev/tcp/127.0.0.1/$onboard_port") 2>/dev/null; then
+        exec 3>&- || true
+        echo
+        echo "[run.sh] onboarding port $onboard_port is already in use by another"
+        echo "[run.sh] program — NOT starting the CA-install page (its QR would point"
+        echo "[run.sh] at that other app). Set ONBOARD_PORT=<free port> in .env (see"
+        echo "[run.sh] .env.example) and rerun. The trip app itself is unaffected:"
+        echo "[run.sh] already set up? app at:  $APP_URL"
+        echo
+      else
+        ONBOARD_URL="http://$(lan_ip):$onboard_port"
+        node tools/onboard-server.mjs --ca=certs/rootCA.pem \
+          --app-url="$APP_URL" --port="$onboard_port" &
+        PIDS+=($!)
+        echo
+        echo "[run.sh] new phone? scan / open:  $ONBOARD_URL"
+        npx --no-install qrcode "$ONBOARD_URL" 2>/dev/null || true
+        echo "[run.sh] already set up? app at:  $APP_URL"
+        echo
+      fi
     else
       echo "[run.sh] serving plain HTTP — phones get a browser shortcut, not a"
       echo "[run.sh] real app install. Run ./run.sh --https-setup once to fix."

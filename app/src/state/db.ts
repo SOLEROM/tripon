@@ -2,6 +2,7 @@ import type { DBSchema, IDBPDatabase } from 'idb'
 import { randomId } from '../lib/uuid'
 import { openVerified, type StoreSpec } from './openVerified'
 import type { ChecklistRecord } from '../logic/checklist'
+import type { DiaryPage } from '../logic/diary'
 import type { CustomLink } from '../logic/links'
 import type { LinkMarkRecord } from '../logic/linkMarks'
 import type { ChangeRecord } from '../logic/merge'
@@ -9,6 +10,7 @@ import type { Note } from '../logic/notes'
 import type { LockRecord } from '../logic/patternLock'
 import type { PlaceRecord } from '../logic/places'
 import type { CustomTask } from '../logic/tasks'
+import type { DiaryImageRecord } from './diaryStore'
 
 /**
  * Local device state (stages 3–5): IndexedDB via idb, one database per trip
@@ -17,7 +19,7 @@ import type { CustomTask } from '../logic/tasks'
  * it's baked into the PWA.
  */
 
-export const LOCAL_STATE_VERSION = 6
+export const LOCAL_STATE_VERSION = 7
 
 export interface DeviceIdentity {
   id: string
@@ -32,6 +34,9 @@ interface TripDbSchema extends DBSchema {
   linkMarks: { key: string; value: LinkMarkRecord }
   places: { key: string; value: PlaceRecord }
   pending: { key: string; value: ChangeRecord }
+  /** personal diary (one page per trip day) — device-local, never synced */
+  diaryPages: { key: string; value: DiaryPage }
+  diaryImages: { key: string; value: DiaryImageRecord }
   meta: { key: string; value: unknown }
 }
 
@@ -48,6 +53,8 @@ const TRIP_STORES: readonly StoreSpec<TripDbSchema>[] = [
   { name: 'linkMarks', keyPath: 'id' },
   { name: 'places', keyPath: 'activityId' },
   { name: 'pending', keyPath: 'changeId' },
+  { name: 'diaryPages', keyPath: 'date' },
+  { name: 'diaryImages', keyPath: 'id' },
   { name: 'meta' },
 ]
 

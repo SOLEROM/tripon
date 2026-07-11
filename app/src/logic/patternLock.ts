@@ -124,8 +124,19 @@ function rotr(x: number, n: number): number {
   return (x >>> n) | (x << (32 - n))
 }
 
-export function sha256Hex(message: string): string {
-  const msg = new TextEncoder().encode(message)
+export function sha256Hex(message: string | Uint8Array): string {
+  return bytesToHex(sha256Bytes(message))
+}
+
+export function bytesToHex(bytes: Uint8Array): string {
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+/** Byte-level digest — logic/pairing.ts builds a standard HMAC on top of it,
+ *  which needs the raw 32 bytes, not hex text. */
+export function sha256Bytes(message: string | Uint8Array): Uint8Array {
+  const msg =
+    typeof message === 'string' ? new TextEncoder().encode(message) : message
   const bitLen = msg.length * 8
   // pad to a multiple of 64 bytes: 0x80, zeros, 64-bit big-endian bit length
   const total = (((msg.length + 8) >> 6) + 1) * 64
@@ -175,5 +186,8 @@ export function sha256Hex(message: string): string {
     h[6] = (h[6] + g) >>> 0
     h[7] = (h[7] + hh) >>> 0
   }
-  return Array.from(h, (x) => x.toString(16).padStart(8, '0')).join('')
+  const out = new Uint8Array(32)
+  const outView = new DataView(out.buffer)
+  for (let i = 0; i < 8; i++) outView.setUint32(i * 4, h[i])
+  return out
 }

@@ -14,6 +14,7 @@ export type PanelId =
   | 'documents'
   | 'checklist'
   | 'links'
+  | 'diary'
   | 'hotels'
   | 'emergency'
   | 'settings'
@@ -32,6 +33,7 @@ export const PANELS: readonly PanelDef[] = [
   { id: 'documents', path: '/documents', icon: '📄' },
   { id: 'checklist', path: '/checklist', icon: '✅' },
   { id: 'links', path: '/links', icon: '🔗' },
+  { id: 'diary', path: '/diary', icon: '📔' },
   { id: 'hotels', path: '/hotels', icon: '🏨' },
   { id: 'emergency', path: '/emergency', icon: '🆘' },
   { id: 'settings', path: '/settings', icon: '⚙️' },
@@ -49,6 +51,7 @@ export const DEFAULT_NAV_PREFS: NavPrefs = {
   documents: 'both',
   checklist: 'both',
   links: 'both',
+  diary: 'both',
   hotels: 'side',
   emergency: 'side',
   settings: 'both',

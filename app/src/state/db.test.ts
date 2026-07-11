@@ -19,6 +19,8 @@ const ALL_STORES = [
   'checklist',
   'customLinks',
   'customTasks',
+  'diaryImages',
+  'diaryPages',
   'linkMarks',
   'meta',
   'notes',
@@ -116,6 +118,8 @@ describe('openTripDb', () => {
       linkMarks: 'id',
       places: 'activityId',
       pending: 'changeId',
+      diaryPages: 'date',
+      diaryImages: 'id',
       meta: null,
     })
 

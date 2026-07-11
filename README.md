@@ -10,7 +10,7 @@ installable offline PWA named after the trip. Built per `plan2.md` (stages 0–5
 npm install
 ./run.sh --dev        # dev server, hot-reloads the demo1 template (repo root)
 ./run.sh              # compile + build + serve the installable PWA on the LAN
-                      # (also starts the sync relay on :8787)
+                      # (also starts the sync relay on :8787 / $SYNC_PORT)
 ```
 
 Other modes: `./run.sh --build-only` (just produce `dist/`), `./run.sh --sync-only`
@@ -162,9 +162,10 @@ Checklist ticks and notes sync through the relay (`sync-server/server.mjs`,
 Node + SQLite, no accounts): devices push/pull JSON change-sets whenever the
 relay is reachable and stay fully usable offline otherwise. Conflicts resolve
 last-write-wins with a small per-item history. Set the relay address per device
-in the in-app Sync panel (defaults to port 8787 on the app's host, same
-scheme as the page — the relay serves HTTPS with the same mkcert cert when
-`certs/` exists). Itinerary and
+in the in-app Sync panel (defaults to port 8787 on the app's host — override
+with `SYNC_PORT` in `.env` if another program owns that port; the build bakes
+it into the app — same scheme as the page: the relay serves HTTPS with the
+same mkcert cert when `certs/` exists). Itinerary and
 documents are admin-authored and never sync — re-compile instead.
 
 The relay is open by default, which is fine on a trusted home LAN (decision #3).

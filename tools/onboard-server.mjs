@@ -71,9 +71,19 @@ const page = `<!doctype html>
   </li>
   <li>
     <a class="btn" href="${esc(appUrl)}">2 · Open the trip app</a><br>
-    In the browser menu choose <b>Add to Home Screen</b> / <b>Install app</b>.
+    The address bar must show a <b>padlock</b> ("connection is secure").
+    A warning page instead means step 1 isn't done yet — redo it.
   </li>
-  <li>Open the icon from the home screen once while online — after that it works in airplane mode.</li>
+  <li>
+    In the browser's <b>⋮ menu</b> choose <b>Install app</b> — on newer
+    Chrome it's under <i>Add to Home screen</i>, which then offers two
+    choices: pick <b>Install</b>, <u>not</u> "Create shortcut" (a shortcut
+    only opens a browser tab and won't work offline).
+  </li>
+  <li>Open the new icon once while online — it should fill the screen with
+    no browser bar; after that it works in airplane mode.
+    Something off? In the app: <b>Settings → Install on this phone</b>
+    shows exactly which step is missing.</li>
 </ol>
 </body>
 </html>

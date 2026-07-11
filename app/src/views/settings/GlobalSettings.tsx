@@ -6,6 +6,7 @@ import { useAppState } from '../../state/StateContext'
 import { S } from '../../strings'
 import { EditPermissions } from './EditPermissions'
 import { HotelSync } from './HotelSync'
+import { InstallApp } from './InstallApp'
 import { PanelPlacements } from './PanelPlacements'
 import { ParentalLock } from './ParentalLock'
 
@@ -66,6 +67,15 @@ export function GlobalSettings({ openTopic }: { openTopic?: string }) {
 
   return (
     <div className="settings-topics" data-testid="settings-global">
+      <Topic
+        id="install"
+        icon="📲"
+        title={S.settingsInstallSection}
+        defaultOpen={openTopic === 'install'}
+      >
+        <InstallApp />
+      </Topic>
+
       <Topic id="device" icon="📱" title={S.settingsDeviceSection}>
         <div className="field">
           <label htmlFor="device-name">{S.syncDeviceName}</label>

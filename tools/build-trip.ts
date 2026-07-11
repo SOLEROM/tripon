@@ -10,6 +10,7 @@ import { join, resolve } from 'node:path'
 import { compileTripDir, readTripSource, TripCompileError } from './compile'
 import { ensureHero } from './fetch-hero'
 import { ensureBasemap, geocodeMissing } from './fetch-map'
+import { ensurePairingSecret } from './pairing-secret'
 import { DEFAULT_TRIP, resolveTripDir } from './tripDir'
 
 /**
@@ -67,6 +68,12 @@ try {
   // idempotent, best-effort, an offline rebuild reuses the committed artifact
   if (process.env.TRIPON_MAP_PLACEHOLDER !== '1') {
     await ensureHero(tripDir)
+  }
+
+  // family pairing secret for hotel-mode sync: generated into trip.yaml on
+  // the first build so every installed phone ships provisioned
+  if (ensurePairingSecret(tripDir) === 'created') {
+    console.log('[build-trip] generated pairing secret in trip.yaml (hotel-mode sync)')
   }
 
   console.log(`[build-trip] compiling ${tripName} (${tripDir})`)

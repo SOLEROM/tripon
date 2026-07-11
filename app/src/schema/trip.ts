@@ -322,6 +322,30 @@ export const syncConfigSchema = z.object({
 })
 export type SyncConfig = z.infer<typeof syncConfigSchema>
 
+/** Family pairing secret for hotel-mode (device-to-device) sync. Normally
+ *  absent from a hand-written trip.yaml — tools/build-trip.ts generates it on
+ *  the first build, so every phone that installs the PWA at home is
+ *  provisioned automatically. Mid-trip it mutually authenticates phones with
+ *  no camera, no typing and no server: pairing codes and exported sync
+ *  bundles carry an HMAC tag (logic/pairing.ts), and connected devices show
+ *  a matching 4-digit check code. Like sync.token, it is readable by anyone
+ *  holding the compiled app — it gates pairing against strangers, it is not
+ *  a secret from the family. */
+/** 32 random bytes as base64url (43 chars) from build-trip, but accept
+ *  anything reasonably long so hand-authored secrets work too. Shared with
+ *  logic/pairing.ts — one source of truth for what counts as a secret. */
+export const PAIRING_SECRET_RE = /^[A-Za-z0-9_-]{22,88}$/
+
+export const pairingSchema = z.object({
+  secret: z
+    .string()
+    .regex(
+      PAIRING_SECRET_RE,
+      'pairing.secret must be 22–88 base64url characters (build-trip generates one)',
+    ),
+})
+export type PairingConfig = z.infer<typeof pairingSchema>
+
 /** Home-screen trivia: fun facts about each itinerary day's place, keyed by
  *  the day's ISO date, plus a `debug` fallback pool shown before and after the
  *  trip (and on any day without its own facts). Authored in the package as
@@ -363,6 +387,7 @@ export const tripSchema = z
     checklist: z.array(checklistItemSchema).default([]),
     links: z.array(linkSchema).default([]),
     parentalLock: parentalLockSchema.optional(),
+    pairing: pairingSchema.optional(),
     sync: syncConfigSchema.optional(),
     trivia: triviaSchema.optional(),
   })

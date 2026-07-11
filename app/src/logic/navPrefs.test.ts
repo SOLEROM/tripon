@@ -85,7 +85,14 @@ describe('panelsFor', () => {
     const bottom = panelsFor(prefs, 'bottom').map((p) => p.id)
     const side = panelsFor(prefs, 'side').map((p) => p.id)
 
-    expect(bottom).toEqual(['home', 'itinerary', 'checklist', 'links', 'settings'])
+    expect(bottom).toEqual([
+      'home',
+      'itinerary',
+      'checklist',
+      'links',
+      'diary',
+      'settings',
+    ])
     // 'both' panels appear in the side menu too, plus the side-only ones
     expect(side).toEqual([
       'home',
@@ -93,6 +100,7 @@ describe('panelsFor', () => {
       'documents',
       'checklist',
       'links',
+      'diary',
       'hotels',
       'emergency',
       'settings',

@@ -20,6 +20,9 @@ describe('compile: fixture round-trip', () => {
     expect(assetFiles).toHaveLength(trip.documents.length + 1)
     expect(trip.trip.heroImage).toBe('images/hero.jpg')
     expect(trip.trip.heroCredit).toContain('Wikimedia Commons')
+    // family pairing secret rides into trip.json — that's how every install
+    // gets provisioned for hotel-mode sync
+    expect(trip.pairing?.secret).toMatch(/^[A-Za-z0-9_-]{22,88}$/)
 
     // round-trip: the emitted JSON must itself satisfy the schema
     const roundTripped = tripSchema.safeParse(JSON.parse(JSON.stringify(trip)))

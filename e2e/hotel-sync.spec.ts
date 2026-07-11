@@ -3,12 +3,18 @@ import { nav, openApp, waitForPendingCount } from './helpers'
 
 /**
  * Hotel-mode sync: no relay anywhere (openApp defaults to a dead relay URL) —
- * devices converge phone-to-phone. Two paths, mirroring the feature:
- *  1. share-a-file fallback: export a change bundle on one device, import on
- *     the other.
- *  2. WebRTC hub: one device becomes the hub, the other joins. The pairing
- *     codes travel through the type-a-code fallback — the same codes the QR
- *     ceremony carries, minus a camera pointed at a screen.
+ * devices converge phone-to-phone. Three paths, mirroring the feature:
+ *  1. share-a-file sync (the headline no-camera path): export a family-signed
+ *     change bundle on one device, import on the other.
+ *  2. WebRTC hub, paste pairing: one device becomes the hub, the other joins.
+ *     The pairing codes travel through the type-a-code fallback — the same
+ *     codes the QR ceremony carries, minus a camera pointed at a screen.
+ *  3. WebRTC hub, file pairing: the same codes as shared/loaded files —
+ *     the fully camera-free live path (AirDrop / Quick Share in real life).
+ * The hub entry buttons sit behind a collapsed "Advanced" toggle — the file
+ * path is the headline UX — so both hub tests open it first.
+ * Both hub paths must end with the same 4-digit family check code (SAS) on
+ * both screens.
  */
 
 // grant a fake camera so browsers put real host IPs in the SDP (that's the
@@ -48,6 +54,14 @@ async function readCode(page: Page, testId: string): Promise<string> {
 async function pasteCode(page: Page, scannerId: string, code: string) {
   await page.getByTestId(`${scannerId}-paste`).fill(code)
   await page.getByTestId(`${scannerId}-paste-submit`).click()
+}
+
+/** open the collapsed "Advanced: live sync session" section on the Hotel
+ *  sync panel — the hub/join buttons live inside it */
+async function openLiveSync(page: Page) {
+  const section = page.getByTestId('hotel-live-toggle')
+  await section.locator('summary').click()
+  await expect(section).toHaveJSProperty('open', true)
 }
 
 /** like helpers.openBeforeTasks, but idempotent: staying on the Tasks view
@@ -101,6 +115,8 @@ test('changes cross between devices as an exported/imported file', async ({
   ])
   await chooser.setFiles(bundlePath!)
   await expect(importer.getByTestId('hotel-import-status')).toContainText('Merged')
+  // …the UI nudges the family to complete the round-trip…
+  await expect(importer.getByTestId('hotel-send-back')).toBeVisible()
 
   // the tick arrived…
   await expectItemDone(importer, 'check-passports')
@@ -116,10 +132,12 @@ test('hub session syncs two devices live over WebRTC', async ({ browser }) => {
   const joiner = await newDevice(browser, 'JoinPhone', '2026-08-06T11:01')
 
   // hub flips the switch and shows a pairing code
+  await openLiveSync(hub)
   await hub.getByTestId('hotel-become-hub').click()
   const offer = await readCode(hub, 'hotel-offer-code')
 
   // joiner "scans" it (paste fallback) and produces the reply code
+  await openLiveSync(joiner)
   await joiner.getByTestId('hotel-join').click()
   await pasteCode(joiner, 'hotel-scan-offer', offer)
   const answer = await readCode(joiner, 'hotel-answer-code')
@@ -132,6 +150,13 @@ test('hub session syncs two devices live over WebRTC', async ({ browser }) => {
   })
   await expect(hub.getByTestId('hotel-peers')).toContainText('JoinPhone')
 
+  // both phones show the same 4-digit family check code
+  const joinerSas = (await joiner.getByTestId('hotel-sas').innerText()).match(
+    /\d{4}/,
+  )?.[0]
+  expect(joinerSas).toBeTruthy()
+  await expect(hub.getByTestId('hotel-peers')).toContainText(joinerSas!)
+
   // a live tick on the hub reaches the joiner without any relay…
   await tickItem(hub, 'check-passports')
   await expectItemDone(joiner, 'check-passports')
@@ -139,6 +164,65 @@ test('hub session syncs two devices live over WebRTC', async ({ browser }) => {
   // …and the other direction flows too
   await tickItem(joiner, 'travel-insurance')
   await expectItemDone(hub, 'travel-insurance')
+
+  await hub.context().close()
+  await joiner.context().close()
+})
+
+test('hub pairing works with shared code files — no camera, no typing', async ({
+  browser,
+}) => {
+  const hub = await newDevice(browser, 'HubFile', '2026-08-06T12:00')
+  const joiner = await newDevice(browser, 'JoinFile', '2026-08-06T12:01')
+
+  // hub shares its pairing code as a file (headless: download path)
+  await openLiveSync(hub)
+  await hub.getByTestId('hotel-become-hub').click()
+  await expect(hub.getByTestId('hotel-share-offer')).toBeVisible({
+    timeout: 15_000,
+  })
+  const [offerDownload] = await Promise.all([
+    hub.waitForEvent('download'),
+    hub.getByTestId('hotel-share-offer').click(),
+  ])
+  expect(offerDownload.suggestedFilename()).toMatch(/^tripon-pair-.*\.txt$/)
+  const offerPath = await offerDownload.path()
+
+  // joiner loads that file instead of scanning or typing anything
+  await openLiveSync(joiner)
+  await joiner.getByTestId('hotel-join').click()
+  const [offerChooser] = await Promise.all([
+    joiner.waitForEvent('filechooser'),
+    joiner.getByTestId('hotel-scan-offer-file-open').click(),
+  ])
+  await offerChooser.setFiles(offerPath!)
+
+  // …and shares its reply code back the same way
+  await expect(joiner.getByTestId('hotel-share-answer')).toBeVisible({
+    timeout: 15_000,
+  })
+  const [answerDownload] = await Promise.all([
+    joiner.waitForEvent('download'),
+    joiner.getByTestId('hotel-share-answer').click(),
+  ])
+  expect(answerDownload.suggestedFilename()).toMatch(/^tripon-reply-.*\.txt$/)
+  const answerPath = await answerDownload.path()
+
+  await hub.getByTestId('hotel-scan-answer-open').click()
+  const [answerChooser] = await Promise.all([
+    hub.waitForEvent('filechooser'),
+    hub.getByTestId('hotel-scan-answer-file-open').click(),
+  ])
+  await answerChooser.setFiles(answerPath!)
+
+  await expect(joiner.getByTestId('hotel-connected')).toBeVisible({
+    timeout: 20_000,
+  })
+  await expect(hub.getByTestId('hotel-peers')).toContainText('JoinFile')
+
+  // changes flow — the file-paired session is a full session
+  await tickItem(hub, 'check-passports')
+  await expectItemDone(joiner, 'check-passports')
 
   await hub.context().close()
   await joiner.context().close()

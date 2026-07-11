@@ -3,6 +3,7 @@ import type { CustomLink } from './links'
 import type { LinkMarkRecord } from './linkMarks'
 import type { ChangeEntity, ChangeRecord } from './merge'
 import type { Note } from './notes'
+import { bundleMac, deriveKeyId, verifyBundleMac } from './pairing'
 import { LOCK_ENTITY_ID, sha256Hex, type LockRecord } from './patternLock'
 import type { PlaceRecord } from './places'
 import type { CustomTask } from './tasks'
@@ -291,6 +292,85 @@ export function parseBundle(text: string, now: number): ParsedBundle {
       pending: (b.pending as ChangeRecord[]).map(cleanChange),
     },
   }
+}
+
+// --- family-signed envelope around the bundle ---
+//
+// When the trip carries a pairing secret (trip.pairing.secret, provisioned
+// into every install by the compile step), exported files are wrapped in a
+// signed envelope: the receiving phone verifies the HMAC before anything
+// from the file can enter local state, so a stranger's (or another family's)
+// file is rejected outright. A device whose build has no secret keeps the
+// old behaviour — it can neither sign nor verify.
+
+const SIGNED_FORMAT = 'tripon-sync-signed'
+const SIGNED_VERSION = 1
+
+export function serializeBundleSigned(
+  bundle: ChangeBundle,
+  secret: string | null,
+): string {
+  const payload = serializeBundle(bundle)
+  if (!secret) return payload
+  return JSON.stringify({
+    format: SIGNED_FORMAT,
+    version: SIGNED_VERSION,
+    keyId: deriveKeyId(secret),
+    mac: bundleMac(secret, payload),
+    payload,
+  })
+}
+
+/** Parse an imported file: signed envelope or legacy plain bundle. A device
+ *  holding a secret REQUIRES a valid envelope from the same family key; a
+ *  device without one accepts either shape (it has nothing to verify with). */
+export function parseBundleText(
+  text: string,
+  now: number,
+  secret: string | null,
+): ParsedBundle {
+  if (text.length > MAX_BUNDLE_CHARS) return { ok: false, error: 'bundle too large' }
+  let raw: unknown
+  try {
+    raw = JSON.parse(text)
+  } catch {
+    return { ok: false, error: 'not valid JSON' }
+  }
+  if (typeof raw !== 'object' || raw === null) return { ok: false, error: 'not a bundle' }
+  const e = raw as Record<string, unknown>
+
+  if (e.format !== SIGNED_FORMAT) {
+    // legacy plain bundle
+    if (secret) {
+      return {
+        ok: false,
+        error:
+          'file is not signed by your family — re-export it on an up-to-date phone',
+      }
+    }
+    return parseBundle(text, now)
+  }
+
+  if (e.version !== SIGNED_VERSION) {
+    return { ok: false, error: 'unsupported bundle version' }
+  }
+  if (typeof e.payload !== 'string') return { ok: false, error: 'not a bundle' }
+  if (secret) {
+    if (typeof e.keyId !== 'string' || typeof e.mac !== 'string') {
+      return { ok: false, error: 'not a bundle' }
+    }
+    if (e.keyId !== deriveKeyId(secret)) {
+      return {
+        ok: false,
+        error:
+          'file was made with a different family key — both phones need the same trip build',
+      }
+    }
+    if (!verifyBundleMac(secret, e.payload, e.mac)) {
+      return { ok: false, error: 'file failed its authenticity check' }
+    }
+  }
+  return parseBundle(e.payload, now)
 }
 
 /** e.g. tripon-sync-demo1-2026-08-06.json */

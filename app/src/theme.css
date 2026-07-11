@@ -1673,11 +1673,30 @@ a.map-place-btn {
 .hotel-peers ul { list-style: none; padding: 0; margin: 0; }
 .hotel-peers li { padding: 0.25rem 0; font-size: 0.85rem; }
 
-.hotel-files {
+/* the file path leads the panel; the live-hub session is tucked behind an
+   "Advanced" collapse below it */
+.hotel-live {
   margin-top: 1.2rem;
   border-top: 1px solid var(--border-strong);
-  padding-top: 0.9rem;
+  padding-top: 0.4rem;
 }
+.hotel-live > summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  padding: 0.5rem 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.hotel-live > summary::-webkit-details-marker { display: none; }
+.hotel-live > summary::after {
+  content: '▾';
+  margin-left: auto;
+  color: var(--text-faint);
+  transition: transform 0.15s;
+}
+.hotel-live[open] > summary::after { transform: rotate(180deg); }
 
 /* ---- editing permissions (Settings → Editing permissions) ---- */
 .perm-row {
@@ -1699,3 +1718,315 @@ a.map-place-btn {
 .perm-body { display: flex; flex-direction: column; gap: 0.15rem; }
 .perm-title { display: flex; align-items: center; gap: 0.4rem; font-weight: 600; }
 .perm-body .field-hint { margin: 0; }
+
+/* ============================================================
+   Personal diary — per-day scrapbook canvas
+   The page itself is fixed paper-and-ink (renders identically in
+   dark mode and in the exported PDF); only the chrome is themed.
+   ============================================================ */
+
+.diary-actions { margin: 0.75rem 0; flex-wrap: wrap; }
+.diary-backup-note { font-size: 0.8rem; margin-top: 1rem; }
+
+.diary-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+.diary-card {
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.6rem;
+  color: inherit;
+  box-shadow: var(--shadow-card);
+}
+.diary-card:active { background: var(--bg-inset); }
+.diary-thumb {
+  width: 100%;
+  height: auto;
+  display: block;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.diary-thumb-empty {
+  aspect-ratio: 1000 / 1414;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed var(--border-strong);
+  border-radius: 8px;
+  color: var(--text-faint);
+  font-size: 2rem;
+}
+.diary-card-label {
+  margin-top: 0.5rem;
+  font-family: var(--font-display);
+  font-weight: 500;
+}
+.diary-card-sub { font-size: 0.8rem; color: var(--text-muted); }
+
+/* --- editor --- */
+
+/* the editor is the one screen that must NOT scroll: it pins the app shell
+   to the viewport and flexes, so the drawing stage gets every free pixel
+   between the toolbar (on top) and the bottom nav. Tiny viewports fall back
+   to scrolling via the stage area's min-height. */
+#root:has(.diary-day) {
+  height: 100dvh;
+}
+.app-main:has(.diary-day) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  /* just clear the fixed bottom nav — no scrolled-content breathing room */
+  padding-bottom: calc(env(safe-area-inset-bottom) + 3.9rem);
+}
+.diary-day {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.diary-day-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.6rem;
+}
+.diary-day-name {
+  flex: 1;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.diary-day-nav { display: flex; gap: 0.35rem; }
+.mini-btn.ghost { opacity: 0.3; pointer-events: none; }
+
+/* the stage fills all the free space; the paper letterboxes inside the
+   canvas (drawn by the renderer), so the stage background is the desk */
+.diary-stage-area {
+  position: relative;
+  flex: 1;
+  min-height: 12rem;
+  display: flex;
+  flex-direction: column;
+}
+.diary-stage-status {
+  position: absolute;
+  top: 0.4rem;
+  left: 0.4rem;
+  right: 0.4rem;
+  z-index: 5;
+  padding: 0.2rem 0.6rem;
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-card);
+}
+.diary-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--bg-inset); /* the desk around the paper */
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-card);
+}
+.diary-canvas {
+  display: block;
+  touch-action: none;
+}
+
+/* zoom overlay — floats over the paper's bottom-right corner */
+.diary-zoom {
+  position: absolute;
+  right: 0.4rem;
+  bottom: 0.4rem;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.diary-zoom-btn {
+  width: 2.2rem;
+  height: 2.2rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--bg-raised);
+  color: var(--text);
+  font-size: 1rem;
+  font-weight: 600;
+  box-shadow: var(--shadow-card);
+}
+.diary-zoom-btn:disabled { opacity: 0.35; }
+.diary-zoom-btn.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.diary-share-btn { font-size: 0.95rem; padding: 0.25rem 0.6rem; }
+
+.diary-toolbar {
+  margin-bottom: 0.5rem;
+  padding: 0.3rem 0.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: var(--bg-nav);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+/* one fixed-height line: tools + the active tool's options scroll sideways
+   (undo/redo stay pinned outside), so the toolbar never grows a second row
+   and swapping tools never resizes the stage below */
+.diary-tool-scroll {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.diary-tool-scroll::-webkit-scrollbar { display: none; }
+.diary-tool-scroll > *,
+.diary-tool-group > * { flex-shrink: 0; }
+.diary-tool-group { display: flex; align-items: center; gap: 0.35rem; }
+.diary-tool-fixed { display: flex; align-items: center; gap: 0.35rem; }
+.diary-tool-divider {
+  flex: 0 0 1px;
+  width: 1px;
+  align-self: stretch;
+  margin: 0.35rem 0.15rem;
+  background: var(--border-strong);
+}
+.diary-tool-scroll .diary-status { margin: 0; white-space: nowrap; }
+.diary-tool-row { display: flex; align-items: center; gap: 0.35rem; }
+.diary-tool-gap { flex: 1; }
+.diary-tool {
+  min-width: 2.4rem;
+  height: 2.4rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+.diary-tool.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.diary-tool:disabled { opacity: 0.35; }
+.diary-tool.danger { color: var(--bad); }
+
+.diary-swatch {
+  width: 1.7rem;
+  height: 1.7rem;
+  border-radius: 50%;
+  border: 2px solid var(--bg-raised);
+  box-shadow: 0 0 0 1px var(--border-strong);
+}
+.diary-swatch.active { box-shadow: 0 0 0 2px var(--accent); }
+.diary-pen-size {
+  width: 2.2rem;
+  height: 2.2rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+}
+.diary-pen-size span { display: block; border-radius: 50%; background: var(--text); }
+.diary-pen-size.active { border-color: var(--accent); background: var(--accent-soft); }
+.diary-chip {
+  padding: 0.25rem 0.6rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--bg-raised);
+  color: var(--text);
+  font-family: var(--font-display);
+}
+.diary-chip.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.diary-chip:disabled { opacity: 0.35; }
+.diary-status { font-size: 0.85rem; margin: 0.35rem 0; }
+.diary-status.bad { color: var(--bad); }
+
+.diary-text-sheet {
+  position: fixed;
+  left: 0.75rem;
+  right: 0.75rem;
+  bottom: 4.2rem;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.6rem;
+  background: var(--bg-raised);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  box-shadow: 0 12px 40px -12px rgba(0, 0, 0, 0.4);
+}
+.diary-text-sheet textarea {
+  width: 100%;
+  min-height: 5rem;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 1rem;
+  resize: vertical;
+}
+
+/* ============ install-on-this-phone (banner + settings panel) ============ */
+.install-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.75rem 0.9rem;
+}
+.install-banner-main {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  color: inherit;
+  min-width: 0;
+}
+.install-banner-main .row-title,
+.install-banner-main .row-sub {
+  display: block;
+}
+.install-banner-icon { font-size: 1.5rem; }
+.install-banner-dismiss {
+  color: var(--text-muted);
+  font-size: 1rem;
+  padding: 0.4rem 0.55rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-inset);
+}

@@ -37,7 +37,11 @@ const FETCH_TIMEOUT_MS = 12_000
 // uploads carry whole files over hotel/home Wi-Fi — give them longer
 const UPLOAD_TIMEOUT_MS = 60_000
 
-const RELAY_PORT = 8787
+// Baked at build time: vite.config.ts defines VITE_SYNC_PORT from the same
+// SYNC_PORT env the relay binds, so one variable (set it in .env) moves both
+// sides — needed on hosts where another program already owns 8787. Changing
+// it requires a rebuild so installed phones learn the new port.
+const RELAY_PORT = Number(import.meta.env.VITE_SYNC_PORT || 8787)
 
 /** Pure core of defaultRelayUrl (unit-tested; window-free). The relay scheme
  *  must follow the page scheme: an HTTPS page cannot fetch a plain-HTTP relay
@@ -47,10 +51,11 @@ export function relayUrlFor(
   protocol: string,
   hostname: string,
   relayParam: string | null,
+  port: number = RELAY_PORT,
 ): string {
   if (relayParam) return relayParam
   const scheme = protocol === 'https:' ? 'https' : 'http'
-  return `${scheme}://${hostname}:${RELAY_PORT}`
+  return `${scheme}://${hostname}:${port}`
 }
 
 export function defaultRelayUrl(): string {

@@ -9,13 +9,16 @@ import {
   type ChangeRecord,
 } from './merge'
 import type { Note } from './notes'
+import { bundleMac, deriveKeyId } from './pairing'
 import type { PlaceRecord } from './places'
 import {
   buildBundle,
   emptySnapshot,
   isValidChangeRecord,
   parseBundle,
+  parseBundleText,
   serializeBundle,
+  serializeBundleSigned,
   snapshotChanges,
   type StateSnapshot,
 } from './stateBundle'
@@ -289,5 +292,70 @@ describe('bundle serialize/parse', () => {
     expect(parsed.ok).toBe(true)
     if (!parsed.ok) return
     expect(parsed.bundle.pending[0].seq).toBeUndefined()
+  })
+})
+
+describe('family-signed bundle envelope', () => {
+  const SECRET = 'FamilySecretFamilySecretFamilySecret_-42_-4'
+  const bundle = buildBundle({
+    tripId: 'demo1',
+    exportedAt: NOW,
+    deviceId: 'dev-a',
+    deviceName: 'Abba',
+    catchUp: [],
+    pending: [],
+  })
+
+  it('signs and verifies a round-trip between two provisioned phones', () => {
+    const text = serializeBundleSigned(bundle, SECRET)
+    const parsed = parseBundleText(text, NOW, SECRET)
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) return
+    expect(parsed.bundle.tripId).toBe('demo1')
+  })
+
+  it('rejects a tampered payload and a foreign family key', () => {
+    const text = serializeBundleSigned(bundle, SECRET)
+    const tampered = text.replace('demo1', 'demo2')
+    const t = parseBundleText(tampered, NOW, SECRET)
+    expect(t.ok).toBe(false)
+    if (!t.ok) expect(t.error).toContain('authenticity')
+
+    const foreign = serializeBundleSigned(bundle, 'OtherFamilyOtherFamilyOtherFamily42')
+    const f = parseBundleText(foreign, NOW, SECRET)
+    expect(f.ok).toBe(false)
+    if (!f.ok) expect(f.error).toContain('different family key')
+  })
+
+  it('rejects an unsigned file when this phone holds a secret', () => {
+    const plain = serializeBundle(bundle)
+    const parsed = parseBundleText(plain, NOW, SECRET)
+    expect(parsed.ok).toBe(false)
+    if (!parsed.ok) expect(parsed.error).toContain('not signed')
+  })
+
+  it('keeps working for builds without a secret (both file shapes)', () => {
+    expect(parseBundleText(serializeBundle(bundle), NOW, null).ok).toBe(true)
+    // signed file, keyless receiver: payload accepted unverified
+    expect(
+      parseBundleText(serializeBundleSigned(bundle, SECRET), NOW, null).ok,
+    ).toBe(true)
+    // no secret → export stays a plain legacy bundle
+    expect(serializeBundleSigned(bundle, null)).toBe(serializeBundle(bundle))
+  })
+
+  it('still validates the inner payload after a good signature', () => {
+    // a correctly signed envelope around junk must fail the inner parse
+    const junk = JSON.stringify({ format: 'nope' })
+    const envelope = JSON.stringify({
+      format: 'tripon-sync-signed',
+      version: 1,
+      keyId: deriveKeyId(SECRET),
+      mac: bundleMac(SECRET, junk),
+      payload: junk,
+    })
+    const parsed = parseBundleText(envelope, NOW, SECRET)
+    expect(parsed.ok).toBe(false)
+    if (!parsed.ok) expect(parsed.error).toBe('not a TripOn sync bundle')
   })
 })

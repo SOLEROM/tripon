@@ -11,8 +11,9 @@ import {
 import { useTrip } from '../lib/TripContext'
 import { nowEpoch } from '../lib/now'
 import { acceptOffer, createOffer, type PendingOffer, type RtcSession } from '../lib/rtc'
-import { decodeSignal, encodeSignal } from '../lib/signal'
+import { decodeSignal, encodeSignal, type SignalPayload } from '../lib/signal'
 import type { ChangeRecord } from '../logic/merge'
+import { deriveKeyId, sasCode, signalMac, verifySignalAuth } from '../logic/pairing'
 import {
   appendToHubLog,
   chunkForWire,
@@ -38,12 +39,19 @@ import { useAppState } from './StateContext'
 
 export type PeerRole = 'off' | 'hub' | 'join'
 export type JoinStep = 'show-answer' | 'connected' | 'lost'
-export type PeerError = 'bad-code' | 'wrong-trip' | 'connection-failed' | null
+export type PeerError =
+  | 'bad-code'
+  | 'wrong-trip'
+  | 'not-family'
+  | 'connection-failed'
+  | null
 
 export interface PeerInfo {
   key: number
   name: string | null
   open: boolean
+  /** 4-digit family check code — the joining phone shows the same digits */
+  sas: string | null
 }
 
 export interface PeerSyncApi {
@@ -56,6 +64,8 @@ export interface PeerSyncApi {
   joinStep: JoinStep | null
   /** joiner: code to show back to the hub */
   answerCode: string | null
+  /** joiner: 4-digit family check code once connected (hub side: per peer) */
+  sas: string | null
   /** changes merged into this device during the session */
   received: number
   error: PeerError
@@ -81,12 +91,14 @@ interface HubPeer {
   session: RtcSession
   name: string | null
   open: boolean
+  sas: string | null
 }
 
 /** Ask for the camera before creating any RTCPeerConnection: granted media
  *  permission is what makes browsers put real LAN IPs in the SDP instead of
- *  mDNS-only candidates (which hotel Wi-Fi often can't resolve). The hub
- *  needs the camera later anyway, to scan answer codes. */
+ *  mDNS-only candidates (which hotel Wi-Fi often can't resolve). On phones
+ *  with no camera (or a denied one) this quietly does nothing — pairing
+ *  falls back to mDNS candidates, which resolve on a personal hotspot. */
 async function warmUpCameraPermission(): Promise<void> {
   try {
     const stream = await navigator.mediaDevices?.getUserMedia({ video: true })
@@ -99,6 +111,9 @@ async function warmUpCameraPermission(): Promise<void> {
 export function PeerSyncProvider({ children }: { children: ReactNode }) {
   const trip = useTrip()
   const tripId = trip.trip.id
+  // family pairing secret baked into the build (trip.yaml pairing.secret):
+  // mutual authentication for codes exchanged with no camera and no server
+  const pairingSecret = trip.pairing?.secret ?? null
   const { identity, exportBundle, applyPeerChanges, subscribeLocalChanges } =
     useAppState()
 
@@ -107,6 +122,7 @@ export function PeerSyncProvider({ children }: { children: ReactNode }) {
   const [peers, setPeers] = useState<PeerInfo[]>([])
   const [joinStep, setJoinStep] = useState<JoinStep | null>(null)
   const [answerCode, setAnswerCode] = useState<string | null>(null)
+  const [sas, setSas] = useState<string | null>(null)
   const [received, setReceived] = useState(0)
   const [error, setError] = useState<PeerError>(null)
 
@@ -114,9 +130,12 @@ export function PeerSyncProvider({ children }: { children: ReactNode }) {
   // render cycle and must always see the current session, not a stale one
   const logRef = useRef<HubLog>(emptyHubLog())
   const hubPeersRef = useRef<HubPeer[]>([])
-  const pendingOfferRef = useRef<{ offer: PendingOffer; peer: HubPeer } | null>(
-    null,
-  )
+  const pendingOfferRef = useRef<{
+    offer: PendingOffer
+    peer: HubPeer
+    /** the encoded offer code — SAS input, must match what the joiner saw */
+    code: string
+  } | null>(null)
   const joinSessionRef = useRef<RtcSession | null>(null)
   const seenRef = useRef<Set<string>>(new Set())
   const unsubRef = useRef<(() => void) | null>(null)
@@ -128,9 +147,27 @@ export function PeerSyncProvider({ children }: { children: ReactNode }) {
 
   const publishPeers = useCallback(() => {
     setPeers(
-      hubPeersRef.current.map(({ key, name, open }) => ({ key, name, open })),
+      hubPeersRef.current.map(({ key, name, open, sas }) => ({
+        key,
+        name,
+        open,
+        sas,
+      })),
     )
   }, [])
+
+  /** encode a signal, HMAC-tagged when the build carries a family secret */
+  const encodeAuthedSignal = useCallback(
+    (kind: 'offer' | 'answer', sdp: string): Promise<string> => {
+      const payload: SignalPayload = { v: 1, tripId, kind, sdp }
+      if (pairingSecret) {
+        payload.keyId = deriveKeyId(pairingSecret)
+        payload.mac = signalMac(pairingSecret, tripId, kind, sdp)
+      }
+      return encodeSignal(payload)
+    },
+    [tripId, pairingSecret],
+  )
 
   /** merge entries from the session into local state (both roles) */
   const applyEntries = useCallback(
@@ -175,6 +212,7 @@ export function PeerSyncProvider({ children }: { children: ReactNode }) {
     setPeers([])
     setJoinStep(null)
     setAnswerCode(null)
+    setSas(null)
   }, [])
 
   // leaving the trip/app unmounts the provider — don't leak connections
@@ -221,6 +259,7 @@ export function PeerSyncProvider({ children }: { children: ReactNode }) {
       session: null as unknown as RtcSession,
       name: null,
       open: false,
+      sas: null,
     }
     const offer = await createOffer({
       onOpen: () => {
@@ -239,9 +278,14 @@ export function PeerSyncProvider({ children }: { children: ReactNode }) {
       return
     }
     peer.session = offer.session
-    pendingOfferRef.current = { offer, peer }
-    setOfferCode(await encodeSignal({ v: 1, tripId, kind: 'offer', sdp: offer.sdp }))
-  }, [tripId, publishPeers, hubOnMessage])
+    const code = await encodeAuthedSignal('offer', offer.sdp)
+    if (epochRef.current !== epoch) {
+      offer.session.close()
+      return
+    }
+    pendingOfferRef.current = { offer, peer, code }
+    setOfferCode(code)
+  }, [publishPeers, hubOnMessage, encodeAuthedSignal])
 
   const startHub = useCallback(async () => {
     if (roleRef.current !== 'off') return
@@ -283,7 +327,12 @@ export function PeerSyncProvider({ children }: { children: ReactNode }) {
     async (code: string): Promise<boolean> => {
       const pending = pendingOfferRef.current
       if (!pending) return false
-      const signal = await decodeSignal(code)
+      const epoch = epochRef.current
+      // trim before anything: the SAS must be computed over the exact same
+      // string the joiner generated, whatever whitespace the transport added
+      const text = code.trim()
+      const signal = await decodeSignal(text)
+      if (epochRef.current !== epoch) return false // hub stopped meanwhile
       if (!signal || signal.kind !== 'answer') {
         setError('bad-code')
         return false
@@ -292,15 +341,21 @@ export function PeerSyncProvider({ children }: { children: ReactNode }) {
         setError('wrong-trip')
         return false
       }
+      if (verifySignalAuth(signal, pairingSecret) !== 'ok') {
+        setError('not-family')
+        return false
+      }
       setError(null)
       try {
         await pending.offer.accept(signal.sdp)
       } catch {
-        setError('bad-code')
+        if (epochRef.current === epoch) setError('bad-code')
         return false
       }
+      if (epochRef.current !== epoch) return false // stopped mid-accept
       // this offer now belongs to the connecting peer — track it and mint a
       // fresh one for whoever joins next
+      pending.peer.sas = sasCode(pairingSecret, pending.code, text)
       hubPeersRef.current = [...hubPeersRef.current, pending.peer]
       publishPeers()
       pendingOfferRef.current = null
@@ -308,10 +363,15 @@ export function PeerSyncProvider({ children }: { children: ReactNode }) {
       void prepareNextOffer()
       return true
     },
-    [tripId, publishPeers, prepareNextOffer],
+    [tripId, pairingSecret, publishPeers, prepareNextOffer],
   )
 
-  const stopHub = useCallback(() => teardown(), [teardown])
+  // user-initiated exits also clear the error banner; teardown() itself must
+  // not — failure paths set the error right before tearing the session down
+  const stopHub = useCallback(() => {
+    setError(null)
+    teardown()
+  }, [teardown])
 
   // ---- joiner side ----
 
@@ -325,7 +385,10 @@ export function PeerSyncProvider({ children }: { children: ReactNode }) {
       const abandon = () => {
         if (roleRef.current === 'join') roleRef.current = 'off'
       }
-      const signal = await decodeSignal(code)
+      // trimmed once, used for decode AND the SAS — both sides must feed the
+      // SAS the exact strings that were exchanged
+      const offerText = code.trim()
+      const signal = await decodeSignal(offerText)
       if (epochRef.current !== epoch) return false
       if (!signal || signal.kind !== 'offer') {
         setError('bad-code')
@@ -334,6 +397,11 @@ export function PeerSyncProvider({ children }: { children: ReactNode }) {
       }
       if (signal.tripId !== tripId) {
         setError('wrong-trip')
+        abandon()
+        return false
+      }
+      if (verifySignalAuth(signal, pairingSecret) !== 'ok') {
+        setError('not-family')
         abandon()
         return false
       }
@@ -406,14 +474,10 @@ export function PeerSyncProvider({ children }: { children: ReactNode }) {
           return false
         }
         joinSessionRef.current = result.session
-        const answer = await encodeSignal({
-          v: 1,
-          tripId,
-          kind: 'answer',
-          sdp: result.sdp,
-        })
+        const answer = await encodeAuthedSignal('answer', result.sdp)
         if (epochRef.current !== epoch) return false
         setAnswerCode(answer)
+        setSas(sasCode(pairingSecret, offerText, answer))
         setJoinStep('show-answer')
         // live edits during the session go straight to the hub
         unsubRef.current?.()
@@ -432,10 +496,22 @@ export function PeerSyncProvider({ children }: { children: ReactNode }) {
         return false
       }
     },
-    [tripId, identity, exportBundle, applyEntries, subscribeLocalChanges, teardown],
+    [
+      tripId,
+      pairingSecret,
+      identity,
+      exportBundle,
+      applyEntries,
+      subscribeLocalChanges,
+      encodeAuthedSignal,
+      teardown,
+    ],
   )
 
-  const leaveJoin = useCallback(() => teardown(), [teardown])
+  const leaveJoin = useCallback(() => {
+    setError(null)
+    teardown()
+  }, [teardown])
 
   // memoized: the state layer re-renders on every sync tick, and an unstable
   // context value would re-run consumers' effects — e.g. restarting the
@@ -447,6 +523,7 @@ export function PeerSyncProvider({ children }: { children: ReactNode }) {
       peers,
       joinStep,
       answerCode,
+      sas,
       received,
       error,
       startHub,
@@ -461,6 +538,7 @@ export function PeerSyncProvider({ children }: { children: ReactNode }) {
       peers,
       joinStep,
       answerCode,
+      sas,
       received,
       error,
       startHub,
